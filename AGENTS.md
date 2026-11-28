@@ -1,0 +1,212 @@
+# AGENTS.md — klobanov/webman-cycle-orm
+
+Guidance for AI coding agents working in this repository.
+
+## Project overview
+
+This is a **PHP 8.4 library** (`klobanov/webman-cycle-orm`) that integrates
+**Cycle ORM 2.x** into **webman** (the Workerman-based PHP framework). It is not an
+application — it is a webman plugin/package providing:
+
+- Coroutine-safe database access for long-running webman workers: `DatabaseManager`
+  implements Cycle's `DatabaseProviderInterface` with per-request/coroutine connection
+  isolation (a webman port of `Lzpeng\HyperfCycle\DatabaseManager`).
+- Pluggable connection strategies: per-context, pooled (Workerman coroutine pool),
+  process-shared — selected via the `connection_source` config key.
+- Versioned migrations via `cycle/migrations` (`MigrationManager`).
+- Schema compilation: annotated mode (PHP 8 attributes via `cycle/annotated`) or plain
+  array mode, with an optional on-disk schema cache (`CachedSchemaFactory`).
+- Console command(s): `cycle:sync` (schema-to-database sync, requires annotated mode).
+- `make:entity` scaffolding support (config section `make` exists; namespace map based).
+- A static facade `KLobanov\CycleOrm\Cycle` (webman-style locator, akin to `Db`/`Redis`
+  helpers) — constructor injection of the contracts is preferred in application code.
+
+Namespace: `KLobanov\CycleOrm\` → `src/` (PSR-4). Tests namespace:
+`KLobanov\CycleOrm\Tests\` → `tests/`.
+
+## Key configuration files
+
+- `composer.json` — package manifest, autoload, scripts (`test`, `stan`), dependencies.
+- `config/plugin/klobanov/cycle-orm/` — the plugin config shipped to consumers
+  (copied into the host webman app by `src/Install.php` on `composer install`):
+  - `config.php` — main settings (connection source, pool options, `database` in native
+    Cycle format, `orm`, `migrations`, `make`, `logger`). Reads env vars `DB_*`.
+  - `bootstrap.php` — registers `Bootstrap::class` (worker-start hook).
+  - `command.php` — registers console commands (`SyncCommand`).
+  - `app.php` — plugin enable flag.
+- `phpunit.xml.dist` / `phpunit.xml` — PHPUnit 13.4 config (Unit + Functional +
+  Integration suites, bootstrap `tests/bootstrap.php`, `failOnRisky`/`failOnWarning`
+  = true, `<source>` over `src` for coverage). The `.dist` template is committed;
+  a local `phpunit.xml` is gitignored.
+- `Makefile` — docker-compose shortcuts: `make install`, `make test`
+  (all suites), `make test-unit` / `make test-functional` / `make test-integration`,
+  `make stan`, `make lint` (phplint + php-cs-fixer dry-run), `make fix-style`,
+  `make sh`, `make build`.
+- `.php-cs-fixer.php` / `.phplint.yml` — code style (PER-CS + PhpCsFixer rules)
+  and linter configs; caches go to `var/` (gitignored).
+- `Dockerfile` / `docker-compose.yml` — PHP 8.4-cli image (pdo_sqlite, zip,
+  composer); all tooling runs in the `php` compose service, nothing is
+  installed on the host.
+- `phpstan.neon.dist` — PHPStan config: level 8, paths `src` + `tests`,
+  `treatPhpDocTypesAsCertain: false`. A local `phpstan.neon` overrides it.
+
+## Technology stack
+
+- PHP >= 8.4 (uses readonly classes, typed constants, enums of modern syntax).
+- Runtime deps: `cycle/orm ^2.19`, `cycle/database ^2.24`, `cycle/annotated ^4.7`,
+  `cycle/migrations ^4.4`, `cycle/entity-behavior ^1.8`, `cycle/schema-builder`,
+  `cycle/schema-migrations-generator`, `cycle/schema-renderer ^1.5`
+  (used by `cycle:render`), `workerman/webman-framework ^2.2`, PSR-11/PSR-3.
+- Dev deps: PHPUnit 13.4, PHPStan 2.3, symfony/console 8.
+- Suggested (not required): `webman/console` to run the bundled `cycle:*` commands;
+  PDO extensions per database driver.
+
+## Build / test / static analysis
+
+```bash
+make install   # composer install inside the container (vendor/ is gitignored)
+make test      # all suites: Unit + Functional + Integration
+make stan      # phpstan level 8
+```
+
+Docker is required (no PHP on the host): the `php` service is built from
+`Dockerfile` (`php:8.4-cli` + pdo_sqlite + composer). The raw equivalents are
+`docker compose run --rm --no-deps php composer install` and
+`vendor/bin/phpunit` / `vendor/bin/phpstan analyse` inside the container.
+Composer dependencies are not committed (no composer.lock, per `.gitignore`).
+
+## Code organization (src/)
+
+- `Kernel.php` — immutable readonly handle to all assembled services; registered as a
+  singleton in the webman container.
+- `KernelBuilder.php` — the **only** place that wires everything together
+  (config → connection source → DatabaseManager → schema factory → OrmFactory →
+  MigrationManager). Everything else depends on contracts (dependency inversion).
+- `Bootstrap.php` — webman worker-start hook; builds the kernel with `WebmanContextStore`,
+  the webman container and logger.
+- `Cycle.php` — static convenience locator over the container-held kernel.
+- `Install.php` — webman plugin installer (copies `config/plugin/...` into the host app).
+- `Contract/` — public `@api` interfaces: `ConnectionSourceInterface`, `ConnectionLease`,
+  `ContextStoreInterface`, `SettingsInterface`, `SchemaFactoryInterface`,
+  `RegistryProviderInterface`, `OrmFactoryInterface`, `MigrationFactoryInterface`,
+  `PoolOptionsInterface`. Consumer code should depend on these.
+- `Database/` — `DatabaseManager` (context-scoped leases, auto-release on context
+  destroy) and the three connection source strategies (`PerContextConnectionSource`,
+  `PooledConnectionSource`, `ProcessSharedConnectionSource`) sharing
+  `AbstractConnectionSource` (builds Cycle `Database` objects, wires PSR-3 loggers,
+  ensures SQLite directories exist).
+- `Orm/OrmFactory.php` — lazily builds schema + ORM graph; each request/coroutine gets
+  an ORM clone with a fresh `Heap` (no identity-map leaks between requests);
+  `cycle/entity-behavior` listeners run through an `EventDrivenCommandGenerator` when
+  a container is available and `orm.behaviors` is enabled.
+- `Schema/` — `AnnotatedSchemaFactory` (Tokenizer-based attribute scanning),
+  `ArraySchemaFactory`, `CachedSchemaFactory` (decorator, plain-PHP-array cache file
+  read from `orm.schema_cache`), `RegistryResolver` (unwraps cached
+  decorators to reach the raw `Registry` for commands).
+- `Migrations/MigrationManager.php` — assembles native `cycle/migrations` stack;
+  manages the migrations tracking table itself (the native `Migrator::configure()`
+  only supports Spiral's DatabaseManager, not this package's provider).
+- `Config/` — `DatabaseConfig` (plain immutable value object, 100% compatible with the
+  native Cycle config format) and driver configs for MySQL/Postgres/SQLite/SQLServer
+  that add `poolOptions` via `PoolOptionsInterface`.
+- `Command/` — console commands, all extending `CycleCommand` (abstract base:
+  lazy kernel resolution through `support\Container` — the only service-locator
+  point of the package — plus an optional `setKernel()` test seam):
+  `SyncCommand` (`cycle:sync [--force] [--dry-run]`), `SchemaDumpCommand`
+  (`cycle:schema:dump`), `RenderCommand` (`cycle:render`), `Database\ListCommand`
+  (`cycle:db:list`), `Database\TableCommand` (`cycle:db:table`) and the
+  `Migrate\` family (`cycle:migrate:init`, `cycle:migrate [--one]`,
+  `cycle:migrate:status`, `cycle:migrate:rollback [--all]`,
+  `cycle:migrate:replay [--all]`, `cycle:migrate:generate [--split] [--run]`)
+  sharing the abstract `MigrationCommand` (verifyConfigured/verifyEnvironment).
+  All are ports of spiral/cycle-bridge 2.x commands; the migrate family creates
+  the tracking table through `MigrationManager::configure()` because the native
+  `Migrator::configure()` only supports the stock Cycle DatabaseManager.
+- `Support/` — framework adapters: `WebmanContextStore` (backed by `support\Context`,
+  per-fiber isolation + `onDestroy` callbacks), `WebmanSettings` (dot-notation reads
+  from webman's `config()` under the plugin namespace), plus framework-free
+  `ArrayContextStore`/`ArraySettings` for tests/standalone use, and `LevelFilterLogger`.
+
+## Architecture conventions
+
+The codebase deliberately follows SOLID and is heavily documented as such:
+
+- **DIP**: all cross-module dependencies go through the `Contract/` interfaces;
+  `KernelBuilder` is the single composition root. Do not add `new` of concrete
+  services outside the builder.
+- **Strategy pattern**: connection policy (`ConnectionSourceInterface`) and schema
+  source (`SchemaFactoryInterface`) are chosen by config (`match` in `KernelBuilder`),
+  never by code changes.
+- **Lazy initialization**: schema, ORM graph and migration objects are built on first
+  use, so worker boot and CLI commands never touch the database unnecessarily.
+- **Coroutine safety is the prime directive**: user code must acquire database handles
+  at call time (via `DatabaseManager`/`OrmFactory`), never cache them in long-lived
+  properties. Every request must get isolated ORM heaps and connections; leases are
+  released exactly once when the context ends.
+- The `Cycle` static facade and `CycleCommand`'s container lookups are explicitly
+  tolerated exceptions to injection, documented in their docblocks.
+
+## Code style
+
+- Every PHP file starts with `<?php` and `declare(strict_types=1);`.
+- Docblocks are extensive and explanatory — when changing behavior, update the
+  docblock (they document invariants, e.g. lease release rules and coroutine-safety
+  constraints).
+- `final` classes and constructor property promotion are the default; readonly value
+  objects where mutation is not needed.
+- Typed class constants (`public const string ...`) are used.
+- Custom exceptions: `InvalidArgumentException` for bad config values (thrown from
+  `KernelBuilder` match arms with a message listing the expected values).
+- No comments that restate the code; comments explain *why* (design decisions,
+  ports from other packages, safety constraints).
+
+## Testing
+
+- `make test` runs PHPUnit with three suites (bootstrap: `tests/bootstrap.php`):
+  - `tests/Unit` — framework-free unit tests (`Support\ArrayContextStore`,
+    `Support\ArraySettings`, config objects, kernel builder, schema factories).
+  - `tests/Functional` — real SQLite via `ext-pdo_sqlite`: connection sources,
+    DatabaseManager lifecycle, ORM heap isolation, migrations, and every console
+    command driven by `Symfony\Component\Console\Tester\CommandTester`
+    (kernel injected via `CycleCommand::setKernel()`).
+  - `tests/Integration` — the real webman stack: fixture app in
+    `tests/Fixture/webman-app` (config + container + plugin app.php) loaded through
+    `Webman\Config`, `Bootstrap::start()`, `support\Container`, `support\Context`
+    and the `Cycle` facade. `tests/Integration/WebmanApp.php` boots/resets it.
+- Shared fixtures live in `tests/Fixture`: annotated entities (`Entity/User.php`,
+  `Entity/Post.php`), `Sqlite.php` (driver/settings/dir helpers),
+  `MigrationFile.php` (writes `cycle/migrations`-style fixture migrations).
+- phpunit runs with `failOnRisky` and `failOnWarning` — tests must not emit
+  warnings or be risky. PHPUnit 13 additionally notices mocks configured without
+  expectations; use `#[AllowMockObjectsWithoutExpectations]` where a mock is
+  intentionally passive.
+
+## Deployment / installation model
+
+The package is installed into a host webman application via composer. `Install.php`
+(webman plugin convention: `WEBMAN_PLUGIN = true`) copies
+`config/plugin/klobanov/cycle-orm/` into the host's `base_path()`. At runtime the
+host webman app loads `Bootstrap`, which builds the kernel per worker. Schema caching
+(`orm.schema_cache`) is the production path: a `cycle:schema:dump` command is planned
+to compile the cache once at deploy time so workers boot without re-scanning entities,
+but it is **not implemented yet** — today the cache file must be produced manually.
+
+## CI
+
+GitHub Actions workflow: `.github/workflows/main.yml` (triggers: pushes to
+`master`/`1.0.x`, PRs). Jobs:
+
+- `lint` — phplint + `php-cs-fixer fix --dry-run --diff` (PHP 8.4; the fixer
+  config is `.php-cs-fixer.php`, phplint config is `.phplint.yml`; caches live
+  in `var/`, which is gitignored).
+- `phpstan` — level 8 (`phpstan.neon.dist`).
+- `sqlite` — the full test suite (Unit + Functional + Integration) on
+  PHP 8.4 / 8.5 / 8.6 with SQLite.
+- `mysql`, `mariadb`, `postgres` — matrix of PHP 8.4 / 8.5 / 8.6 against a
+  service container each, running `tests/Functional/Database/DsnConnectionTest`
+  (env-driven: `CYCLE_TEST_DRIVER/HOST/PORT/DATABASE/USER/PASSWORD`; the test
+  skips locally when the env is absent).
+
+There is no release automation in this repository. The local docker-compose
+toolchain (`Dockerfile`, `docker-compose.yml`, `Makefile` targets) is for
+development only — it is not part of the shipped plugin.

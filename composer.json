@@ -1,0 +1,76 @@
+{
+    "name": "klobanov/webman-cycle-orm",
+    "description": "Cycle ORM integration for webman: coroutine-safe Database/ORM, versioned migrations (cycle/migrations), make:entity scaffolding and an extensible SOLID architecture",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "webman",
+        "workerman",
+        "cycle",
+        "orm",
+        "database",
+        "coroutine",
+        "migrations",
+        "scaffolding"
+    ],
+    "homepage": "https://github.com/",
+    "autoload": {
+        "psr-4": {
+            "KLobanov\\CycleOrm\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "KLobanov\\CycleOrm\\Tests\\": "tests/"
+        }
+    },
+    "authors": [
+        {
+            "name": "Lobanov Kirill",
+            "email": "corecoder@yandex.ru",
+            "homepage": "https://github.com",
+            "role": "Original webman-cycle-orm author"
+        }
+    ],
+    "require": {
+        "php": ">=8.4",
+        "cycle/annotated": "^4.7",
+        "cycle/database": "^2.24",
+        "cycle/entity-behavior": "^1.8",
+        "cycle/migrations": "^4.4",
+        "cycle/orm": "^2.19",
+        "cycle/schema-builder": "^2.13",
+        "cycle/schema-migrations-generator": "^2.4",
+        "cycle/schema-renderer": "^1.5",
+        "psr/container": "^2.0",
+        "psr/log": "^2.0 || ^3.0",
+        "workerman/webman-framework": "^2.2"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.95",
+        "overtrue/phplint": "^9.8",
+        "phpstan/phpstan": "^2.3",
+        "phpunit/phpunit": "^13.4",
+        "symfony/console": "^8.0"
+    },
+    "scripts": {
+        "test": "phpunit",
+        "stan": "phpstan analyse --memory-limit=512M"
+    },
+    "suggest": {
+        "webman/console": "Required to run the bundled cycle:* console commands",
+        "ext-pdo_sqlite": "SQLite support",
+        "ext-pdo_mysql": "MySQL support",
+        "ext-pdo_pgsql": "PostgreSQL support"
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-master": "1.0.x-dev"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

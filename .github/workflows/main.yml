@@ -1,0 +1,239 @@
+---
+
+name: build
+
+on:  # yamllint disable-line rule:truthy
+  push:
+    branches:
+      - master
+      - 1.0.x
+  pull_request: null
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  COMPOSER_ROOT_VERSION: 1.0.x-dev
+
+jobs:
+  lint:
+    name: Lint · phplint + php-cs-fixer
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 📦 Check out the codebase
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 🛠️ Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo, pdo_mysql, pdo_pgsql, pdo_sqlite, mbstring
+          coverage: none
+
+      - name: 📥 Install dependencies
+        run: composer update --prefer-dist --no-interaction
+
+      - name: 🔎 phplint
+        run: vendor/bin/phplint lint --no-cache
+
+      - name: 🎨 php-cs-fixer (dry-run)
+        run: vendor/bin/php-cs-fixer fix --dry-run --diff
+
+  phpstan:
+    name: PHPStan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 📦 Check out the codebase
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 🛠️ Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo, pdo_mysql, pdo_pgsql, pdo_sqlite, mbstring
+          coverage: none
+
+      - name: 📥 Install dependencies
+        run: composer update --prefer-dist --no-interaction
+
+      - name: 🧐 PHPStan
+        run: vendor/bin/phpstan analyse --memory-limit=512M
+
+  sqlite:
+    name: Unit + Functional + Integration (SQLite) · PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5', '8.6']
+    steps:
+      - name: 📦 Check out the codebase
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 🛠️ Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo, pdo_mysql, pdo_pgsql, pdo_sqlite, mbstring
+          coverage: none
+
+      - name: 📥 Install dependencies
+        run: composer update --prefer-dist --no-interaction
+
+      - name: 🧪 PHPUnit (all suites)
+        run: vendor/bin/phpunit
+
+  mysql:
+    name: MySQL smoke · PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5', '8.6']
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: cycle
+        ports:
+          - '3306:3306'
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      CYCLE_TEST_DRIVER: mysql
+      CYCLE_TEST_HOST: 127.0.0.1
+      CYCLE_TEST_PORT: '3306'
+      CYCLE_TEST_DATABASE: cycle
+      CYCLE_TEST_USER: root
+      CYCLE_TEST_PASSWORD: root
+    steps:
+      - name: 📦 Check out the codebase
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 🛠️ Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo, pdo_mysql, pdo_pgsql, pdo_sqlite, mbstring
+          coverage: none
+
+      - name: 📥 Install dependencies
+        run: composer update --prefer-dist --no-interaction
+
+      - name: 🧪 Server database smoke test
+        run: vendor/bin/phpunit --filter DsnConnectionTest
+
+  mariadb:
+    name: MariaDB smoke · PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5', '8.6']
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: cycle
+        ports:
+          - '3306:3306'
+        options: >-
+          --health-cmd="mariadb-admin ping -h 127.0.0.1 -uroot -proot --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      CYCLE_TEST_DRIVER: mysql
+      CYCLE_TEST_HOST: 127.0.0.1
+      CYCLE_TEST_PORT: '3306'
+      CYCLE_TEST_DATABASE: cycle
+      CYCLE_TEST_USER: root
+      CYCLE_TEST_PASSWORD: root
+    steps:
+      - name: 📦 Check out the codebase
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 🛠️ Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo, pdo_mysql, pdo_pgsql, pdo_sqlite, mbstring
+          coverage: none
+
+      - name: 📥 Install dependencies
+        run: composer update --prefer-dist --no-interaction
+
+      - name: 🧪 Server database smoke test
+        run: vendor/bin/phpunit --filter DsnConnectionTest
+
+  postgres:
+    name: PostgreSQL smoke · PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5', '8.6']
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: cycle
+        ports:
+          - '5432:5432'
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      CYCLE_TEST_DRIVER: pgsql
+      CYCLE_TEST_HOST: 127.0.0.1
+      CYCLE_TEST_PORT: '5432'
+      CYCLE_TEST_DATABASE: cycle
+      CYCLE_TEST_USER: postgres
+      CYCLE_TEST_PASSWORD: postgres
+    steps:
+      - name: 📦 Check out the codebase
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 🛠️ Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo, pdo_mysql, pdo_pgsql, pdo_sqlite, mbstring
+          coverage: none
+
+      - name: 📥 Install dependencies
+        run: composer update --prefer-dist --no-interaction
+
+      - name: 🧪 Server database smoke test
+        run: vendor/bin/phpunit --filter DsnConnectionTest
