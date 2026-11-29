@@ -8,6 +8,7 @@ on:  # yamllint disable-line rule:truthy
       - master
       - 1.0.x
   pull_request: null
+  workflow_dispatch:
 
 permissions:
   contents: read
