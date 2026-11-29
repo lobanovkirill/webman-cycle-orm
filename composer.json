@@ -1,6 +1,6 @@
 {
     "name": "klobanov/webman-cycle-orm",
-    "description": "Cycle ORM integration for webman: coroutine-safe Database/ORM, versioned migrations (cycle/migrations), make:entity scaffolding and an extensible SOLID architecture",
+    "description": "Cycle ORM integration for webman: coroutine-safe Database/ORM, versioned migrations (cycle/migrations) and an extensible SOLID architecture",
     "type": "library",
     "license": "MIT",
     "keywords": [
@@ -10,8 +10,7 @@
         "orm",
         "database",
         "coroutine",
-        "migrations",
-        "scaffolding"
+        "migrations"
     ],
     "homepage": "https://github.com/lobanovkirill/webman-cycle-orm",
     "autoload": {

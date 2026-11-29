@@ -1,6 +1,6 @@
 # 🚀 Cycle ORM for Webman framework
 
-**Coroutine-safe Cycle ORM 2.x integration for [webman](https://github.com/walkor/webman)** — the ultra-fast Workerman-based PHP framework. Data-mapper and unit-of-work patterns, pluggable connection strategies, versioned migrations, entity scaffolding and a fully lazy, SOLID architecture.
+**Coroutine-safe Cycle ORM 2.x integration for [webman](https://github.com/walkor/webman)** — the ultra-fast Workerman-based PHP framework. Data-mapper and unit-of-work patterns, pluggable connection strategies, versioned migrations and a fully lazy, SOLID architecture.
 
 The package has been ported and fully refactored for the Webman framework from [hyperf-cycle](https://github.com/liuzhanpeng/hyperf-cycle/tree/master).
 
@@ -21,7 +21,6 @@ The package has been ported and fully refactored for the Webman framework from [
 - **Versioned migrations** — the full `cycle/migrations` workflow: init, migrate, rollback, replay, status, generate (schema diff).
 - **Schema tooling** — sync the database with the ORM schema (`cycle:sync`), compile the schema cache (`cycle:schema:dump`), render the schema as ER-diagrams (`cycle:render`).
 - **Console commands** for database introspection (`cycle:db:list`, `cycle:db:table`).
-- **`make:entity` scaffolding** support.
 - **Entity behaviors** — `#[CreatedAt]`, `#[UpdatedAt]`, etc. via `cycle/entity-behavior`.
 - **Lazy by design** — schema, ORM graph and migration objects are built on first use; worker boot never touches the database.
 
@@ -170,13 +169,6 @@ return [
 
         // Extra read-only migration directories (e.g. from vendor packages).
         'vendor_directories' => [],
-    ],
-
-    // `make:entity` scaffolding (entity directory => namespace; longest match wins).
-    'make' => [
-        'namespace_map' => [
-            app_path('model') => 'app\model',
-        ],
     ],
 
     // SQL query logging through webman's `support\Log`.

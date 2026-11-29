@@ -65,7 +65,7 @@ final readonly class Kernel
     }
 
     /**
-     * The settings the kernel was built from (orm.*, make.*, migrations.*, …).
+     * The settings the kernel was built from (orm.*, migrations.*, …).
      */
     public function settings(): SettingsInterface
     {

@@ -16,8 +16,8 @@ application — it is a webman plugin/package providing:
 - Versioned migrations via `cycle/migrations` (`MigrationManager`).
 - Schema compilation: annotated mode (PHP 8 attributes via `cycle/annotated`) or plain
   array mode, with an optional on-disk schema cache (`CachedSchemaFactory`).
-- Console command(s): `cycle:sync` (schema-to-database sync, requires annotated mode).
-- `make:entity` scaffolding support (config section `make` exists; namespace map based).
+- Console commands: the `cycle:*` family (sync, schema dump/render, db introspection,
+  migrations).
 - A static facade `KLobanov\CycleOrm\Cycle` (webman-style locator, akin to `Db`/`Redis`
   helpers) — constructor injection of the contracts is preferred in application code.
 
@@ -30,7 +30,7 @@ Namespace: `KLobanov\CycleOrm\` → `src/` (PSR-4). Tests namespace:
 - `config/plugin/klobanov/cycle-orm/` — the plugin config shipped to consumers
   (copied into the host webman app by `src/Install.php` on `composer install`):
   - `config.php` — main settings (connection source, pool options, `database` in native
-    Cycle format, `orm`, `migrations`, `make`, `logger`). Reads env vars `DB_*`.
+    Cycle format, `orm`, `migrations`, `logger`). Reads env vars `DB_*`.
   - `bootstrap.php` — registers `Bootstrap::class` (worker-start hook).
   - `command.php` — registers console commands (`SyncCommand`).
   - `app.php` — plugin enable flag.
@@ -190,14 +190,13 @@ The package is installed into a host webman application via composer. `Install.p
 (webman plugin convention: `WEBMAN_PLUGIN = true`) copies
 `config/plugin/klobanov/cycle-orm/` into the host's `base_path()`. At runtime the
 host webman app loads `Bootstrap`, which builds the kernel per worker. Schema caching
-(`orm.schema_cache`) is the production path: a `cycle:schema:dump` command is planned
-to compile the cache once at deploy time so workers boot without re-scanning entities,
-but it is **not implemented yet** — today the cache file must be produced manually.
+(`orm.schema_cache`) is the production path: run `cycle:schema:dump` once at deploy
+time to compile the cache so workers boot without re-scanning entities.
 
 ## CI
 
 GitHub Actions workflow: `.github/workflows/main.yml` (triggers: pushes to
-`master`/`1.0.x`, PRs). Jobs:
+`main`/`1.0.x`, PRs). Jobs:
 
 - `lint` — phplint + `php-cs-fixer fix --dry-run --diff` (PHP 8.4; the fixer
   config is `.php-cs-fixer.php`, phplint config is `.phplint.yml`; caches live

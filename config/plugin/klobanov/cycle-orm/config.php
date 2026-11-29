@@ -111,14 +111,6 @@ return [
         'vendor_directories' => [],
     ],
 
-    // `make:entity` scaffolding.
-    'make' => [
-        // entity directory (longest match wins) => namespace
-        'namespace_map' => [
-            app_path('model') => 'app\model',
-        ],
-    ],
-
     // SQL query logging through webman's `support\Log`.
     'logger' => [
         'enabled' => (bool)$env('DB_QUERY_LOG', false),

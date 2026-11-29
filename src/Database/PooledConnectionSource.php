@@ -23,9 +23,6 @@ final class PooledConnectionSource extends AbstractConnectionSource
     /** @var array<string, WorkermanPool> */
     private array $pools = [];
 
-    private static int $leaseCount = 0;
-    private static int $releaseCount = 0;
-
     /**
      * @param array<string, float|int> $poolOptions global defaults, e.g.
      *      ['min_connections' => 1, 'max_connections' => 10, 'wait_timeout' => 3.0,
@@ -53,17 +50,12 @@ final class PooledConnectionSource extends AbstractConnectionSource
 
         /** @var DatabaseInterface $db */
         $db = $pool->get();
-        ++self::$leaseCount;
-        $this->logger?->info('[Pool Debug] Lease #' . self::$leaseCount . " for database `{$database}`");
 
         return new ConnectionLease($db, function (DatabaseInterface $database) use ($pool): void {
             $this->rollbackIfInTransaction($database);
 
             try {
                 $pool->put($database);
-
-                ++self::$releaseCount;
-                $this->logger?->info('[Pool Debug] Release #' . self::$releaseCount);
             } catch (Throwable $e) {
                 // Connection no longer belongs to the pool (expired/closed) — ensure it is dropped.
                 $this->logger?->warning(
