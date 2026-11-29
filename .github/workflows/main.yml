@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: 📦 Check out the codebase
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           persist-credentials: false
 
@@ -53,7 +53,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: 📦 Check out the codebase
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           persist-credentials: false
 
@@ -80,7 +80,7 @@ jobs:
         php: ['8.4', '8.5', '8.6']
     steps:
       - name: 📦 Check out the codebase
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           persist-credentials: false
 
@@ -127,7 +127,7 @@ jobs:
       CYCLE_TEST_PASSWORD: root
     steps:
       - name: 📦 Check out the codebase
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           persist-credentials: false
 
@@ -174,7 +174,7 @@ jobs:
       CYCLE_TEST_PASSWORD: root
     steps:
       - name: 📦 Check out the codebase
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           persist-credentials: false
 
@@ -222,7 +222,7 @@ jobs:
       CYCLE_TEST_PASSWORD: postgres
     steps:
       - name: 📦 Check out the codebase
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           persist-credentials: false
 
