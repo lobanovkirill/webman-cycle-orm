@@ -13,7 +13,7 @@
         "migrations",
         "scaffolding"
     ],
-    "homepage": "https://github.com/",
+    "homepage": "https://github.com/lobanovkirill/webman-cycle-orm",
     "autoload": {
         "psr-4": {
             "KLobanov\\CycleOrm\\": "src/"
