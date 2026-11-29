@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace KLobanov\CycleOrm\Tests\Unit\Migrations;
 
 use Cycle\Database\DatabaseProviderInterface;
+use InvalidArgumentException;
 use KLobanov\CycleOrm\Config\DatabaseConfig;
 use KLobanov\CycleOrm\Migrations\MigrationManager;
 use KLobanov\CycleOrm\Tests\Fixture\Sqlite;
-use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;

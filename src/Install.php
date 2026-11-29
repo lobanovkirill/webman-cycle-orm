@@ -116,7 +116,7 @@ final class Install
     {
         $value = getenv(self::ENV_FORCE);
 
-        return $value !== false && !\in_array(strtolower((string) $value), ['', '0', 'false', 'no', 'off'], true);
+        return $value !== false && !\in_array(strtolower((string)$value), ['', '0', 'false', 'no', 'off'], true);
     }
 
     private static function removeDir(string $dir): void

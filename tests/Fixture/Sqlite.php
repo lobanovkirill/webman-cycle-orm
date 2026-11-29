@@ -6,9 +6,9 @@ namespace KLobanov\CycleOrm\Tests\Fixture;
 
 use Cycle\Database\Config\SQLite\FileConnectionConfig;
 use Cycle\Database\Config\SQLite\MemoryConnectionConfig;
+use FilesystemIterator;
 use KLobanov\CycleOrm\Config\SQLiteDriverConfig;
 use KLobanov\CycleOrm\Support\ArraySettings;
-use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 

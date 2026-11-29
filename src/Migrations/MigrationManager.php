@@ -10,9 +10,9 @@ use Cycle\Database\Table;
 use Cycle\Migrations\Config\MigrationConfig;
 use Cycle\Migrations\FileRepository;
 use Cycle\Migrations\Migrator;
+use InvalidArgumentException;
 use KLobanov\CycleOrm\Config\DatabaseConfig;
 use KLobanov\CycleOrm\Contract\MigrationFactoryInterface;
-use InvalidArgumentException;
 use RuntimeException;
 
 /**

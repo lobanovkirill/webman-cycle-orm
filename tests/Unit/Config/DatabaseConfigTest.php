@@ -9,9 +9,9 @@ use Cycle\Database\Config\SQLite\MemoryConnectionConfig;
 use Cycle\Database\Config\SQLiteDriverConfig as CycleSQLiteDriverConfig;
 use Cycle\Database\Exception\ConfigException;
 use Cycle\Database\NamedInterface;
+use InvalidArgumentException;
 use KLobanov\CycleOrm\Config\DatabaseConfig;
 use KLobanov\CycleOrm\Config\SQLiteDriverConfig;
-use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 

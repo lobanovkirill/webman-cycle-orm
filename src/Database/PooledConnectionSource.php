@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace KLobanov\CycleOrm\Database;
 
 use Cycle\Database\DatabaseInterface;
+use InvalidArgumentException;
 use KLobanov\CycleOrm\Config\DatabaseConfig;
 use KLobanov\CycleOrm\Contract\ConnectionLease;
 use KLobanov\CycleOrm\Contract\PoolOptionsInterface;
-use InvalidArgumentException;
 use Psr\Log\LoggerInterface;
 use Throwable;
 use Workerman\Coroutine\Pool as WorkermanPool;

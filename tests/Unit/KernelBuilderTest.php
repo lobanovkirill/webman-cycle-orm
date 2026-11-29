@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KLobanov\CycleOrm\Tests\Unit;
 
+use InvalidArgumentException;
 use KLobanov\CycleOrm\Kernel;
 use KLobanov\CycleOrm\KernelBuilder;
 use KLobanov\CycleOrm\Migrations\MigrationManager;
@@ -13,7 +14,6 @@ use KLobanov\CycleOrm\Schema\CachedSchemaFactory;
 use KLobanov\CycleOrm\Support\ArrayContextStore;
 use KLobanov\CycleOrm\Support\ArraySettings;
 use KLobanov\CycleOrm\Tests\Fixture\Sqlite;
-use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 

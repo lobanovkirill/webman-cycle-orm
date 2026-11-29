@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KLobanov\CycleOrm;
 
+use InvalidArgumentException;
 use KLobanov\CycleOrm\Config\DatabaseConfig;
 use KLobanov\CycleOrm\Contract\ConnectionSourceInterface;
 use KLobanov\CycleOrm\Contract\ContextStoreInterface;
@@ -19,7 +20,6 @@ use KLobanov\CycleOrm\Schema\AnnotatedSchemaFactory;
 use KLobanov\CycleOrm\Schema\ArraySchemaFactory;
 use KLobanov\CycleOrm\Schema\CachedSchemaFactory;
 use KLobanov\CycleOrm\Support\LevelFilterLogger;
-use InvalidArgumentException;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
