@@ -72,4 +72,21 @@ final class CycleFacadeTest extends TestCase
         // The table created in the previous "request" still exists.
         self::assertTrue($nextDatabase->table('users')->exists());
     }
+
+    public function testDestroyContextReleasesLeasesDeterministically(): void
+    {
+        $database = Cycle::database();
+        $driver = $database->getDriver();
+
+        $database->execute('CREATE TABLE users (id INTEGER PRIMARY KEY, name VARCHAR(255))');
+
+        // The timer / custom-process pattern: end the context explicitly
+        // instead of waiting for webman's request lifecycle.
+        Cycle::destroyContext();
+
+        self::assertFalse($driver->isConnected());
+
+        // The next "iteration" gets a fresh lease.
+        self::assertNotSame($driver, Cycle::database()->getDriver());
+    }
 }

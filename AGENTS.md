@@ -84,7 +84,10 @@ Composer dependencies are not committed (no composer.lock, per `.gitignore`).
   MigrationManager). Everything else depends on contracts (dependency inversion).
 - `Bootstrap.php` — webman worker-start hook; builds the kernel with `WebmanContextStore`,
   the webman container and logger.
-- `Cycle.php` — static convenience locator over the container-held kernel.
+- `Cycle.php` — static convenience locator over the container-held kernel. Also exposes
+  `Cycle::destroyContext()` — the deterministic context end for non-HTTP code (timers,
+  custom Workerman processes), where webman never ends the context itself; it delegates
+  to `Kernel::contextStore()->destroy()` (part of the `ContextStoreInterface` contract).
 - `Install.php` — webman plugin installer (copies `config/plugin/...` into the host app).
 - `Contract/` — public `@api` interfaces: `ConnectionSourceInterface`, `ConnectionLease`,
   `ContextStoreInterface`, `SettingsInterface`, `SchemaFactoryInterface`,

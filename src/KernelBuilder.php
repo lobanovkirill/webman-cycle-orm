@@ -77,7 +77,7 @@ final class KernelBuilder
             (array)$settings->get('migrations', []),
         );
 
-        return new Kernel($config, $databaseManager, $orm, $schemaFactory, $migrations, $settings);
+        return new Kernel($config, $databaseManager, $orm, $schemaFactory, $migrations, $settings, $this->store);
     }
 
     private function buildConnectionSource(

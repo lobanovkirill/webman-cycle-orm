@@ -124,6 +124,29 @@ final class DatabaseManagerTest extends TestCase
         self::assertSame('0', (string)$fresh->query('SELECT COUNT(*) FROM sample')->fetchColumn());
     }
 
+    public function testNativeTransactionHelperRollsBackOnException(): void
+    {
+        $store = new ArrayContextStore();
+        $database = $this->manager($store)->database();
+        $driver = $database->getDriver();
+
+        $database->execute('CREATE TABLE sample (id INTEGER PRIMARY KEY)');
+
+        try {
+            $database->transaction(static function ($db): void {
+                $db->execute('INSERT INTO sample (id) VALUES (1)');
+
+                throw new RuntimeException('boom inside transaction()');
+            });
+        } catch (RuntimeException) {
+            // transaction() must rethrow after rolling back.
+        }
+
+        // transaction() rolled back and rethrew: no dangling state, no written row.
+        self::assertSame(0, $driver->getTransactionLevel());
+        self::assertSame('0', (string)$database->query('SELECT COUNT(*) FROM sample')->fetchColumn());
+    }
+
     public function testManagerExposesConfig(): void
     {
         $manager = $this->manager(new ArrayContextStore());

@@ -48,7 +48,8 @@ final class ArrayContextStore implements ContextStoreInterface
     }
 
     /**
-     * Simulate the end of the request/coroutine.
+     * End the current context: replay the `onDestroy` callbacks exactly once
+     * (in reverse registration order) and clear the stored values.
      */
     public function destroy(): void
     {

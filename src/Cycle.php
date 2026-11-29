@@ -55,4 +55,22 @@ final class Cycle
     {
         return self::kernel()->ormFactory();
     }
+
+    /**
+     * Deterministically end the current context, releasing every database
+     * lease registered in it (open transactions are rolled back first).
+     *
+     * HTTP requests do not need this — webman ends the context automatically.
+     * Call it at the end of timer callbacks and custom Workerman process
+     * iterations (ideally in a `finally` block), where no request lifecycle
+     * exists and leases would otherwise be released only when the garbage
+     * collector reclaims the coroutine context.
+     *
+     * Never call it in the middle of an HTTP request: it wipes the whole
+     * webman context, including the current `Request`.
+     */
+    public static function destroyContext(): void
+    {
+        self::kernel()->contextStore()->destroy();
+    }
 }

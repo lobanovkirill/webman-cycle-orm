@@ -55,4 +55,19 @@ final class WebmanContextStoreTest extends TestCase
         self::assertSame(['destroyed'], $calls);
         self::assertFalse($this->store->has('key'));
     }
+
+    public function testDestroyEndsTheContextDeterministically(): void
+    {
+        $calls = [];
+        $this->store->onDestroy(static function () use (&$calls): void {
+            $calls[] = 'destroyed';
+        });
+
+        $this->store->set('key', new stdClass());
+
+        $this->store->destroy();
+
+        self::assertSame(['destroyed'], $calls);
+        self::assertFalse($this->store->has('key'));
+    }
 }

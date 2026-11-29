@@ -6,6 +6,7 @@ namespace KLobanov\CycleOrm;
 
 use Cycle\Database\DatabaseProviderInterface;
 use KLobanov\CycleOrm\Config\DatabaseConfig;
+use KLobanov\CycleOrm\Contract\ContextStoreInterface;
 use KLobanov\CycleOrm\Contract\MigrationFactoryInterface;
 use KLobanov\CycleOrm\Contract\SchemaFactoryInterface;
 use KLobanov\CycleOrm\Contract\SettingsInterface;
@@ -27,6 +28,7 @@ final readonly class Kernel
         private SchemaFactoryInterface $schemaFactory,
         private MigrationFactoryInterface $migrations,
         private SettingsInterface $settings,
+        private ContextStoreInterface $contextStore,
     ) {}
 
     public function config(): DatabaseConfig
@@ -68,5 +70,15 @@ final readonly class Kernel
     public function settings(): SettingsInterface
     {
         return $this->settings;
+    }
+
+    /**
+     * The request/coroutine context store. Exposed so that non-HTTP code
+     * (timers, custom Workerman processes) can end the context deterministically
+     * via {@see ContextStoreInterface::destroy()}.
+     */
+    public function contextStore(): ContextStoreInterface
+    {
+        return $this->contextStore;
     }
 }

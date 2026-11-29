@@ -300,6 +300,40 @@ use KLobanov\CycleOrm\Cycle;
 $users = Cycle::database()->query('SELECT * FROM users WHERE active = ?', [1])->fetchAll();
 ```
 
+### Transactions
+
+Prefer the native `transaction()` helper — it guarantees the commit/rollback pair even
+when the callback throws, so a transaction can never be left dangling:
+
+```php
+use KLobanov\CycleOrm\Cycle;
+
+Cycle::database()->transaction(static function ($db): void {
+    $db->execute('UPDATE accounts SET balance = balance - 100 WHERE id = 1');
+    $db->execute('UPDATE accounts SET balance = balance + 100 WHERE id = 2');
+    // commit on success; any exception -> automatic rollback and rethrow
+});
+```
+
+Manual control works too — just always pair `begin()` with `commit()`/`rollback()`:
+
+```php
+$db = Cycle::database();
+$db->begin();
+
+try {
+    $db->execute('UPDATE accounts SET balance = balance - 100 WHERE id = 1');
+    $db->commit();
+} catch (\Throwable $e) {
+    $db->rollback();
+    throw $e;
+}
+```
+
+If a transaction is nevertheless left open (an exception skipped the rollback), the
+plugin rolls it back when the request context ends — see
+[Exceptions, transactions and connection safety](#exceptions-transactions-and-connection-safety).
+
 ### Multiple databases
 
 You can work with any number of named databases configured in `database.databases`,
@@ -505,13 +539,31 @@ described above is a safety net for **manual** `$db->begin()` without a matching
   aborted state — every subsequent query fails with "current transaction is aborted"
   until you `ROLLBACK`. The plugin does not interfere inside a request.
 - **Non-HTTP contexts** (Workerman custom processes, timers): webman does not call
-  `Context::destroy()` there automatically. Release callbacks still fire, but only when
-  the coroutine/fiber context is garbage-collected — the moment becomes
-  non-deterministic. In such code manage transactions explicitly (`try/finally`) and
-  avoid holding leases longer than necessary.
-- A **"forgotten commit"** does not corrupt anything (the plugin rolls it back), but it
-  silently discards your writes. Treat the rollback warning in the log as a bug signal,
-  not as normal noise.
+  `Context::destroy()` there automatically. End the context yourself at the end of
+  every iteration — `Cycle::destroyContext()` releases all leases deterministically
+  (without it they would be released only when the garbage collector reclaims the
+  coroutine context):
+
+  ```php
+  use KLobanov\CycleOrm\Cycle;
+  use Workerman\Timer;
+
+  Timer::add(60, static function (): void {
+      try {
+          // work with Cycle::database() / Cycle::orm()
+      } finally {
+          Cycle::destroyContext(); // deterministic lease release
+      }
+  });
+  ```
+
+  Never call `destroyContext()` in the middle of an HTTP request — it wipes the whole
+  webman context, including the current `Request`.
+- A **"forgotten commit"** does not corrupt anything (the plugin rolls the transaction
+  back at release and logs a warning), but it silently discards your writes. The real
+  fix is to not manage transactions by hand: use `$db->transaction(fn ($db) => …)`,
+  which always pairs commit with rollback (see the Transactions section). Treat the
+  rollback warning in the log as a bug signal, not as normal noise.
 - **MySQL: `getTransactionLevel()` reconnects a disconnected driver.** The Cycle MySQL
   driver implements it through `getPDO()`, so calling it on a disconnected driver
   silently opens a new connection (and `isConnected()` becomes `true` again). Keep this

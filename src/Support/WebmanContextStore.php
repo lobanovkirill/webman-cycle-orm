@@ -35,4 +35,9 @@ final class WebmanContextStore implements ContextStoreInterface
     {
         Context::onDestroy($callback);
     }
+
+    public function destroy(): void
+    {
+        Context::destroy();
+    }
 }
