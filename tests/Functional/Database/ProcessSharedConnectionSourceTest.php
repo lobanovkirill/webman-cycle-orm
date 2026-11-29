@@ -58,6 +58,24 @@ final class ProcessSharedConnectionSourceTest extends TestCase
         $second->release();
     }
 
+    public function testDanglingTransactionIsRolledBackButConnectionStaysAlive(): void
+    {
+        $source = new ProcessSharedConnectionSource();
+        $lease = $source->lease($this->config(), 'default');
+        $driver = $lease->database()->getDriver();
+
+        $lease->database()->execute('CREATE TABLE sample (id INTEGER PRIMARY KEY)');
+        $driver->beginTransaction();
+
+        self::assertSame(1, $driver->getTransactionLevel());
+
+        $lease->release();
+
+        // The dangling transaction is rolled back, but the shared connection survives.
+        self::assertSame(0, $driver->getTransactionLevel());
+        self::assertTrue($driver->isConnected());
+    }
+
     private function config(): DatabaseConfig
     {
         return new DatabaseConfig([

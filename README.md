@@ -454,6 +454,74 @@ Rules of thumb:
   singletons' properties, or global state — the package already gives you per-request
   isolation for free.
 
+## Exceptions, transactions and connection safety
+
+A frequent concern in a long-running framework: *what happens to the database connection
+if my code throws an exception — especially in the middle of a transaction?* The short
+answer: the connection is never leaked or left dirty, no matter how the request ends.
+
+### What happens on an exception
+
+1. **webman always destroys the request context.** The whole request cycle in webman is
+   wrapped in `try/catch (Throwable)`, and the response sender calls `Context::destroy()`
+   on both the success path and the exception path. Cleanup does not depend on how the
+   request ended.
+2. **Context destruction releases every database lease.** When you first ask for a
+   database, `DatabaseManager` registers an `onDestroy` callback for the lease in the
+   request context. When the context is destroyed (normally or after an exception),
+   every lease is released exactly once.
+3. **Release rolls back dangling transactions.** Before the connection changes owner,
+   the plugin checks the transaction level: if a transaction is still open (you forgot
+   `commit`/`rollback`, or an exception skipped it), it is rolled back and a warning is
+   logged: *"Open transaction rolled back during connection release; did you forget to
+   commit?"*. Watch your logs for this message — it points at a missing rollback in
+   your code.
+4. **The connection then goes back to its owner, clean:**
+   - `pooled` — returned to the pool (if the pool refuses it, the connection is
+     force-closed instead);
+   - `per-context` — disconnected;
+   - `process-shared` — kept by the process, but with no open transaction.
+
+### ORM transactions roll back even earlier
+
+`EntityManager::run()` executes its commands through Cycle's `Transaction\Runner`:
+if any command fails, the runner rolls back the database transaction itself and only
+then rethrows the exception. So in the typical ORM flow the transaction is already
+closed by the time the exception reaches your controller — the release-time rollback
+described above is a safety net for **manual** `$db->begin()` without a matching
+`commit()`/`rollback()`.
+
+### The release itself is fault-tolerant
+
+- `ConnectionLease::release()` is idempotent — calling it twice is harmless.
+- A failure during the rollback is caught and logged as an error, never thrown.
+- A failure while returning the connection to the pool is caught, and the connection
+  is force-disconnected so a broken handle never re-enters the pool.
+
+### Caveats
+
+- **Catching an exception and continuing in the same transaction** is your
+  responsibility. On PostgreSQL a failed statement puts the whole transaction into the
+  aborted state — every subsequent query fails with "current transaction is aborted"
+  until you `ROLLBACK`. The plugin does not interfere inside a request.
+- **Non-HTTP contexts** (Workerman custom processes, timers): webman does not call
+  `Context::destroy()` there automatically. Release callbacks still fire, but only when
+  the coroutine/fiber context is garbage-collected — the moment becomes
+  non-deterministic. In such code manage transactions explicitly (`try/finally`) and
+  avoid holding leases longer than necessary.
+- A **"forgotten commit"** does not corrupt anything (the plugin rolls it back), but it
+  silently discards your writes. Treat the rollback warning in the log as a bug signal,
+  not as normal noise.
+- **MySQL: `getTransactionLevel()` reconnects a disconnected driver.** The Cycle MySQL
+  driver implements it through `getPDO()`, so calling it on a disconnected driver
+  silently opens a new connection (and `isConnected()` becomes `true` again). Keep this
+  in mind when inspecting connection state in your own cleanup or diagnostic code.
+
+Everything described above is covered by the test suite: functional tests exercise the
+rollback-on-release path for all three connection strategies, and the same scenario is
+verified against real MySQL/MariaDB/PostgreSQL servers in CI
+(`tests/Functional/Database/DsnConnectionTest.php`).
+
 ## Testing & development
 
 ```bash

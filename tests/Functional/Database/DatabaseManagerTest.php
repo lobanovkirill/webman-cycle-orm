@@ -12,6 +12,7 @@ use KLobanov\CycleOrm\Support\ArrayContextStore;
 use KLobanov\CycleOrm\Tests\Fixture\Sqlite;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 /**
  * @internal
@@ -91,6 +92,36 @@ final class DatabaseManagerTest extends TestCase
         $store->destroy();
 
         self::assertSame(0, $driver->getTransactionLevel());
+    }
+
+    public function testExceptionInsideTransactionIsCleanedUpOnContextDestroy(): void
+    {
+        $store = new ArrayContextStore();
+        $manager = $this->manager($store);
+        $database = $manager->database();
+        $driver = $database->getDriver();
+
+        $database->execute('CREATE TABLE sample (id INTEGER PRIMARY KEY)');
+
+        try {
+            $driver->beginTransaction();
+            $database->execute('INSERT INTO sample (id) VALUES (1)');
+
+            throw new RuntimeException('boom in user code');
+        } catch (RuntimeException) {
+            // The exception escapes user code without a rollback —
+            // context destruction must clean the connection up anyway.
+        }
+
+        $store->destroy();
+
+        self::assertSame(0, $driver->getTransactionLevel());
+        self::assertFalse($driver->isConnected());
+
+        // The uncommitted write was discarded: a fresh context sees an empty table.
+        $fresh = $this->manager(new ArrayContextStore())->database();
+
+        self::assertSame('0', (string)$fresh->query('SELECT COUNT(*) FROM sample')->fetchColumn());
     }
 
     public function testManagerExposesConfig(): void

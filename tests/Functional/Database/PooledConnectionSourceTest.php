@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace KLobanov\CycleOrm\Tests\Functional\Database;
 
+use InvalidArgumentException;
 use KLobanov\CycleOrm\Config\DatabaseConfig;
 use KLobanov\CycleOrm\Database\PooledConnectionSource;
+use KLobanov\CycleOrm\Tests\Fixture\CollectingLogger;
 use KLobanov\CycleOrm\Tests\Fixture\Sqlite;
-use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
+use WeakMap;
+use Workerman\Coroutine\Pool as WorkermanPool;
 
 /**
  * @internal
@@ -41,7 +45,8 @@ final class PooledConnectionSourceTest extends TestCase
 
     public function testDanglingTransactionIsRolledBackBeforeReturningToThePool(): void
     {
-        $source = new PooledConnectionSource($this->config());
+        $logger = new CollectingLogger();
+        $source = new PooledConnectionSource($this->config(), [], $logger);
         $config = $this->config();
 
         $lease = $source->lease($config, 'default');
@@ -53,10 +58,52 @@ final class PooledConnectionSourceTest extends TestCase
 
         self::assertSame(0, $driver->getTransactionLevel());
 
+        // The forgotten transaction is reported so it can be traced back to user code.
+        $warnings = array_values(array_filter(
+            $logger->records,
+            static fn (array $record): bool => str_contains((string)$record['message'], 'did you forget to commit'),
+        ));
+        self::assertCount(1, $warnings);
+
         $again = $source->lease($config, 'default');
         self::assertSame($driver, $again->database()->getDriver());
 
         $again->release();
+    }
+
+    public function testConnectionIsDisconnectedWhenThePoolRefusesIt(): void
+    {
+        $logger = new CollectingLogger();
+        $source = new PooledConnectionSource($this->config(), ['max_connections' => 2], $logger);
+        $config = $this->config();
+
+        $lease = $source->lease($config, 'default');
+        $database = $lease->database();
+        $driver = $database->getDriver();
+        $database->execute('CREATE TABLE sample (id INTEGER PRIMARY KEY)');
+
+        self::assertTrue($driver->isConnected());
+
+        // Simulate the connection leaving the pool's ownership (expired/closed):
+        // drop it from the pool's connection map, so the releaser's put() must fail.
+        $pools = new ReflectionProperty(PooledConnectionSource::class, 'pools');
+        /** @var array<string, WorkermanPool> $map */
+        $map = $pools->getValue($source);
+        $owned = new ReflectionProperty(WorkermanPool::class, 'connections');
+        /** @var WeakMap<object, true> $connections */
+        $connections = $owned->getValue($map['default']);
+        unset($connections[$database]);
+
+        $lease->release();
+
+        // The failed put() is swallowed and the broken handle is force-disconnected.
+        self::assertFalse($driver->isConnected());
+
+        $warnings = array_values(array_filter(
+            $logger->records,
+            static fn (array $record): bool => str_contains((string)$record['message'], 'could not be returned to the pool'),
+        ));
+        self::assertCount(1, $warnings);
     }
 
     public function testUnknownDatabaseThrows(): void

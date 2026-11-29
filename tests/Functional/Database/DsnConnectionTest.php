@@ -67,6 +67,51 @@ final class DsnConnectionTest extends TestCase
         $database->getDriver()->execute('DROP TABLE cycle_smoke');
     }
 
+    /**
+     * The release-time safety net must work on real servers too: a transaction
+     * left open by user code (e.g. an exception skipped the rollback) is rolled
+     * back when the context ends, and its writes are discarded.
+     */
+    public function testDanglingTransactionIsRolledBackOnContextDestroy(): void
+    {
+        $store = new ArrayContextStore();
+        $manager = new DatabaseManager($this->config(), new PerContextConnectionSource(), $store);
+        $database = $manager->database();
+        $driver = $database->getDriver();
+
+        $table = $database->table('cycle_tx_smoke');
+        \assert($table instanceof Table);
+
+        $schema = $table->getSchema();
+
+        if (!$schema->exists()) {
+            $schema->primary('id');
+            $schema->string('title');
+            $schema->save();
+        }
+
+        $driver->beginTransaction();
+        $database->insert('cycle_tx_smoke')->columns(['id', 'title'])->values([1, 'uncommitted'])->run();
+
+        self::assertSame(1, $driver->getTransactionLevel());
+
+        // The request context ends without a commit (exception path).
+        $store->destroy();
+
+        // NB: MySQL's getTransactionLevel() calls getPDO() and would silently
+        // reconnect a disconnected driver — assert the disconnect first and
+        // prove the rollback through the data check below instead.
+        self::assertFalse($driver->isConnected());
+
+        // A fresh connection must see an empty table: the write was rolled back.
+        $fresh = new DatabaseManager($this->config(), new PerContextConnectionSource(), new ArrayContextStore());
+        $freshDatabase = $fresh->database();
+
+        self::assertSame('0', (string)$freshDatabase->query('SELECT COUNT(*) FROM cycle_tx_smoke')->fetchColumn());
+
+        $freshDatabase->getDriver()->execute('DROP TABLE cycle_tx_smoke');
+    }
+
     private function config(): DatabaseConfig
     {
         $driver = (string)getenv('CYCLE_TEST_DRIVER');
