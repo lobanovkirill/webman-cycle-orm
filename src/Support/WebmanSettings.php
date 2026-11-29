@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace KLobanov\CycleOrm\Support;
 
-use KLobanov\CycleOrm\Bootstrap;
 use KLobanov\CycleOrm\Contract\SettingsInterface;
 
 /**
@@ -13,7 +12,7 @@ use KLobanov\CycleOrm\Contract\SettingsInterface;
 final readonly class WebmanSettings implements SettingsInterface
 {
     public function __construct(
-        private string $prefix = 'plugin.' . Bootstrap::PLUGIN_NAME . '.config',
+        private string $prefix = 'plugin.klobanov.cycle-orm.config',
     ) {}
 
     public function get(string $key, mixed $default = null): mixed

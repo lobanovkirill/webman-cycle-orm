@@ -20,8 +20,6 @@ use Workerman\Worker;
  */
 final readonly class Bootstrap implements BaseBootstrap
 {
-    public const string PLUGIN_NAME = 'klobanov.cycle-orm';
-
     /**
      * @throws NotFoundException
      */

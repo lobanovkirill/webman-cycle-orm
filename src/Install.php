@@ -23,7 +23,7 @@ final class Install
      * @var array<string, string>
      */
     private static array $pathRelation = [
-        'config/plugin/' . Bootstrap::PLUGIN_NAME . '/cycle-orm' => 'config/plugin/' . Bootstrap::PLUGIN_NAME . '/cycle-orm',
+        'config/plugin/klobanov/cycle-orm' => 'config/plugin/klobanov/cycle-orm',
     ];
 
     public static function install(): void
