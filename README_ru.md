@@ -2,7 +2,7 @@
 
 **Корутино-безопасная интеграция Cycle ORM 2.x с [webman](https://github.com/walkor/webman)** — сверхбыстрым PHP-фреймворком на базе Workerman. Паттерны Data Mapper и Unit of Work, подключаемые стратегии подключения, версионированные миграции, генерация сущностей и полностью ленивая архитектура, следующая принципам SOLID.
 
-Пакет был портирован и отрефакторен для фреймворка Webman из [hyperf-cycle](https://github.com/liuzhanpeng/hyperf-cycle/tree/master).
+Пакет был портирован и полностью переработан для фреймворка Webman из [hyperf-cycle](https://github.com/liuzhanpeng/hyperf-cycle/tree/master).
 
 **Требования:**
 - PHP **>= 8.4**

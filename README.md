@@ -2,7 +2,7 @@
 
 **Coroutine-safe Cycle ORM 2.x integration for [webman](https://github.com/walkor/webman)** — the ultra-fast Workerman-based PHP framework. Data-mapper and unit-of-work patterns, pluggable connection strategies, versioned migrations, entity scaffolding and a fully lazy, SOLID architecture.
 
-The package has been ported and refactored for the Webman framework from [hyperf-cycle](https://github.com/liuzhanpeng/hyperf-cycle/tree/master).
+The package has been ported and fully refactored for the Webman framework from [hyperf-cycle](https://github.com/liuzhanpeng/hyperf-cycle/tree/master).
 
 **Requirements:**
 - PHP **>= 8.4**
