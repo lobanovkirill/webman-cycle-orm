@@ -4,6 +4,7 @@
 
 The package has been ported and refactored for the Webman framework from [hyperf-cycle](https://github.com/liuzhanpeng/hyperf-cycle/tree/master).
 
+**Requirements:**
 - PHP **>= 8.4**
 - Cycle ORM **2.x**, Cycle Database **2.x**
 - Fully **coroutine-safe**: works with Workerman **Fibers**, **Swoole** and **Swow** runtimes (webman coroutine context isolation)
@@ -298,6 +299,48 @@ use KLobanov\CycleOrm\Cycle;
 
 $users = Cycle::database()->query('SELECT * FROM users WHERE active = ?', [1])->fetchAll();
 ```
+
+### Multiple databases
+
+You can work with any number of named databases configured in `database.databases`,
+and switch between them freely **at call time** — just pass the database name.
+There is no global "current database" state: each request/coroutine gets an isolated
+handle per database name (the context key is `webman_cycle.database.<name>`), so
+switching is coroutine-safe.
+
+```php
+// config: database.databases
+'databases' => [
+    'default'   => ['connection' => 'mysql'],
+    'reporting' => ['connection' => 'mysql'],
+    'archive'   => ['connection' => 'sqlite'],
+],
+```
+
+```php
+use KLobanov\CycleOrm\Cycle;
+
+Cycle::database();              // the default database
+Cycle::database('reporting');   // another database
+Cycle::database('archive');     // and a third one
+```
+
+or through the injected provider:
+
+```php
+$this->dbal->database('reporting')->query('SELECT ...');
+```
+
+Notes:
+
+- In annotated mode, an entity can be bound to a specific database with
+  `#[Entity(database: 'reporting')]` — its repository then hits that database automatically.
+- `database.aliases` maps extra names onto configured databases.
+- In `pooled` mode every named database gets **its own connection pool**, so heavy
+  traffic on one database does not starve the others.
+- New connections can **not** be added at runtime: the configuration is assembled
+  once at worker start (`KernelBuilder`). Declare every database you plan to use
+  in the config upfront.
 
 ## Console commands
 
