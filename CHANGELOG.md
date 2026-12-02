@@ -41,3 +41,43 @@ First stable release.
   SQLite and smoke tests against MySQL, MariaDB and PostgreSQL service containers.
 
 [1.0.0]: https://github.com/lobanovkirill/webman-cycle-orm/releases/tag/1.0.0
+
+## [1.0.1]
+
+### Fixed
+
+- Schema compilation pipeline now follows the official Cycle ORM documentation
+  (annotated prerequisites), with `ResetTables` deliberately placed after the
+  entities are registered and linked to tables (running it first — as the docs
+  example suggests — is a no-op). Previously `ResetTables` ran before any
+  entity existed, so the table diff was "additive only": columns removed from
+  an entity were never detected, and `cycle:migrate:generate` / `cycle:sync`
+  silently skipped dropping them.
+- Relation foreign keys and indexes (`fkCreate` / `indexCreate`, both enabled
+  by default on `BelongsTo` / `HasMany` / …) are now declared in the rendered
+  tables via the `RenderRelations` generator; previously generated migrations
+  created relation columns without their FK and index.
+- Behavior schema modifiers are now rendered into tables via the
+  `RenderModifiers` generator (pairs with `GenerateModifiers`, still gated by
+  the `orm.behaviors` setting).
+- Single/joined table inheritance (`#[Inheritance]`) is now supported via the
+  `TableInheritance` generator, placed BEFORE `RenderTables` (unlike
+  spiral/cycle-bridge, where it runs at the end of the render group and the
+  children's columns never reach the table).
+- Standalone `#[ForeignKey]` class attributes are now rendered via the
+  `ForeignKeys` generator.
+- Entity-level `#[Index]` / `#[Table]` annotations are now applied
+  (`MergeIndexes` moved after `ResetTables`; running it before meant the
+  declared indexes were wiped from the table state).
+- `cycle:sync` compiles a fresh schema registry on every run, so repeated
+  invocations in a long-running process no longer diff against a stale,
+  previously introspected table state.
+
+### Added
+
+- Regression tests: dropped-column detection in the schema diff, drop-column
+  migration generation end to end, relation FK/index declaration, entity
+  `#[Index]` rendering, legacy-column removal via `cycle:sync`, STI/JTI table
+  layout and standalone `#[ForeignKey]` rendering.
+
+[1.0.1]: https://github.com/lobanovkirill/webman-cycle-orm/releases/tag/1.0.1

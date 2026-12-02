@@ -6,8 +6,10 @@ namespace KLobanov\CycleOrm\Tests\Fixture\Entity;
 
 use Cycle\Annotated\Annotation\Column;
 use Cycle\Annotated\Annotation\Entity;
+use Cycle\Annotated\Annotation\Table\Index;
 
 #[Entity(table: 'users')]
+#[Index(columns: ['name'])]
 class User
 {
     #[Column(type: 'primary')]

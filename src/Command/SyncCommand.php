@@ -88,7 +88,9 @@ final class SyncCommand extends CycleCommand
 
     private function annotatedRegistry(): ?Registry
     {
-        return new RegistryResolver()->resolve($this->kernel()->schemaFactory());
+        // Compile from scratch: a reused registry keeps stale introspected
+        // table states, which would hide changes made since the first compile.
+        return new RegistryResolver()->fresh($this->kernel()->schemaFactory());
     }
 
     /**

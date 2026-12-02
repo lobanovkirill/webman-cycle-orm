@@ -102,10 +102,21 @@ Composer dependencies are not committed (no composer.lock, per `.gitignore`).
   an ORM clone with a fresh `Heap` (no identity-map leaks between requests);
   `cycle/entity-behavior` listeners run through an `EventDrivenCommandGenerator` when
   a container is available and `orm.behaviors` is enabled.
-- `Schema/` — `AnnotatedSchemaFactory` (Tokenizer-based attribute scanning),
+- `Schema/` — `AnnotatedSchemaFactory` (Tokenizer-based attribute scanning; the
+  compiler generator order follows the official Cycle ORM docs — annotated
+  prerequisites: `Embeddings` → `Entities` → `TableInheritance` → `MergeColumns`
+  → `ResetTables` → `GenerateRelations` → [`GenerateModifiers`] →
+  `ValidateEntities` → `RenderTables` → `RenderRelations` → [`RenderModifiers`]
+  → `ForeignKeys` → `MergeIndexes` → `GenerateTypecast`. Two ordering invariants
+  to preserve: `ResetTables` MUST run after entity registration (earlier it is a
+  no-op and the table diff becomes "additive only" — dropped columns are never
+  detected) and `TableInheritance` MUST run before `RenderTables` (later the
+  STI/JTI children columns never reach the tables; spiral/cycle-bridge gets this
+  wrong)),
   `ArraySchemaFactory`, `CachedSchemaFactory` (decorator, plain-PHP-array cache file
   read from `orm.schema_cache`), `RegistryResolver` (unwraps cached
-  decorators to reach the raw `Registry` for commands).
+  decorators to reach the raw `Registry` for commands; schema-diffing commands must
+  use `fresh()`, not `resolve()`, so repeated runs never see a stale registry).
 - `Migrations/MigrationManager.php` — assembles native `cycle/migrations` stack;
   manages the migrations tracking table itself (the native `Migrator::configure()`
   only supports Spiral's DatabaseManager, not this package's provider).

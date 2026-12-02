@@ -10,13 +10,17 @@ use Cycle\Annotated\Locator\TokenizerEmbeddingLocator;
 use Cycle\Annotated\Locator\TokenizerEntityLocator;
 use Cycle\Annotated\MergeColumns;
 use Cycle\Annotated\MergeIndexes;
+use Cycle\Annotated\TableInheritance;
 use Cycle\Database\DatabaseProviderInterface;
 use Cycle\ORM\Schema;
 use Cycle\ORM\SchemaInterface;
 use Cycle\Schema\Compiler;
+use Cycle\Schema\Generator\ForeignKeys;
 use Cycle\Schema\Generator\GenerateModifiers;
 use Cycle\Schema\Generator\GenerateRelations;
 use Cycle\Schema\Generator\GenerateTypecast;
+use Cycle\Schema\Generator\RenderModifiers;
+use Cycle\Schema\Generator\RenderRelations;
 use Cycle\Schema\Generator\RenderTables;
 use Cycle\Schema\Generator\ResetTables;
 use Cycle\Schema\Generator\ValidateEntities;
@@ -96,26 +100,57 @@ final class AnnotatedSchemaFactory implements SchemaFactoryInterface, RegistryPr
 
         $registry = new Registry($this->dbal);
 
+        // The generator order follows the official Cycle ORM documentation
+        // (annotated prerequisites) with one deliberate deviation: ResetTables
+        // runs AFTER the entities/embeddings are registered and linked to
+        // tables, not first as the docs suggest. Cycle loads existing tables
+        // with their `current` state copied from the live database, and
+        // ResetTables clears exactly that state so the comparator can detect
+        // dropped columns/indexes; executed before entity registration it
+        // iterates an empty registry and is a no-op, which makes the schema
+        // diff "additive only" (spiral/cycle-bridge has the same ordering
+        // constraint in its SchemaBootloader render group).
+        //
+        // TableInheritance MUST run before RenderTables (as in the docs, and
+        // unlike cycle-bridge): it merges STI children fields into the parent
+        // entity and declares JTI child tables — running it after rendering
+        // silently loses the children's columns.
         $generators = [
-            new ResetTables(),
             new Embeddings(new TokenizerEmbeddingLocator($locator, $this->reader), $this->reader),
             new Entities(new TokenizerEntityLocator($locator, $this->reader), $this->reader),
+            // STI/JTI support (#[Inheritance]).
+            new TableInheritance($this->reader),
             new MergeColumns($this->reader),
-            new MergeIndexes($this->reader),
-        ];
+            new ResetTables(),
+            new GenerateRelations(),
 
-        if ($this->withBehaviors) {
             // Applies #[CreatedAt], #[UpdatedAt] and other behavior attributes
             // (declares their columns).
-            $generators[] = new GenerateModifiers();
-        }
+            ...($this->withBehaviors ? [new GenerateModifiers()] : []),
+            new ValidateEntities(),
 
-        $generators[] = new GenerateRelations();
-        $generators[] = new ValidateEntities();
-        $generators[] = new GenerateTypecast();
-        // Declares database tables from the entity fields; required so the
-        // registry can be diffed/synced against the live schema (`cycle:sync`).
-        $generators[] = new RenderTables();
+            // Declares database tables from the entity fields; required so the
+            // registry can be diffed/synced against the live schema (`cycle:sync`).
+            new RenderTables(),
+
+            // Declares relation foreign keys and indexes (fkCreate/indexCreate)
+            // in the tables rendered above.
+            new RenderRelations(),
+
+            // Lets behavior schema modifiers alter the rendered tables
+            // (indexes, FKs); pairs with GenerateModifiers above.
+            ...($this->withBehaviors ? [new RenderModifiers()] : []),
+
+            // Renders class-level #[ForeignKey] attributes (standalone FK
+            // constraints without a relation).
+            new ForeignKeys(),
+
+            // Entity-level #[Index] / #[Table] annotations; must run after
+            // ResetTables/RenderTables because it writes directly into the table
+            // schemas.
+            new MergeIndexes($this->reader),
+            new GenerateTypecast(),
+        ];
 
         $schema = new Compiler()->compile($registry, $generators);
 

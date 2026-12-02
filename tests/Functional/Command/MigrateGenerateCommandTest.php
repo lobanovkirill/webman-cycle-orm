@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace KLobanov\CycleOrm\Tests\Functional\Command;
 
+use Cycle\Database\Table;
 use KLobanov\CycleOrm\Command\Migrate\GenerateCommand;
 use KLobanov\CycleOrm\Command\Migrate\MigrateCommand;
+use KLobanov\CycleOrm\Command\SyncCommand;
 use KLobanov\CycleOrm\Tests\Fixture\Sqlite;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -42,6 +44,49 @@ final class MigrateGenerateCommandTest extends CommandTestCase
         self::assertSame(0, $migrate->getStatusCode());
         self::assertTrue($kernel->databaseManager()->database()->table('users')->exists());
         self::assertTrue($kernel->databaseManager()->database()->table('posts')->exists());
+
+        // The BelongsTo relation produced a foreign key on posts.user_id.
+        $posts = $kernel->databaseManager()->database()->table('posts');
+        \assert($posts instanceof Table);
+        self::assertTrue($posts->getSchema()->hasForeignKey(['user_id']));
+    }
+
+    public function testGeneratesDropColumnMigrationForLegacyColumns(): void
+    {
+        // Regression: after an entity loses a column, the generated migration
+        // must drop it from the already-existing table (the diff used to be
+        // "additive only" because ResetTables ran before tables were linked).
+        $kernel = $this->kernel(migrationsDirectory: $this->migrationsDirectory);
+
+        $sync = $this->runCommand(new SyncCommand(), $kernel, ['--force' => true]);
+        self::assertSame(0, $sync->getStatusCode());
+
+        $db = $kernel->databaseManager()->database();
+        $users = $db->table('users');
+        \assert($users instanceof Table);
+        $schema = $users->getSchema();
+        $schema->string('legacy_column')->nullable(true);
+        $schema->save();
+        self::assertTrue($users->getSchema()->hasColumn('legacy_column'));
+
+        $tester = $this->runCommand(new GenerateCommand(), $kernel);
+
+        self::assertSame(0, $tester->getStatusCode());
+
+        $files = glob($this->migrationsDirectory . '/*.php');
+        self::assertNotEmpty($files);
+        \assert(\is_array($files));
+
+        $migration = implode('', array_map(
+            static fn (string $file): string => (string)file_get_contents($file),
+            $files
+        ));
+        self::assertStringContainsString("dropColumn('legacy_column')", $migration);
+
+        // The generated migration applies cleanly and removes the column.
+        $migrate = $this->runCommand(new MigrateCommand(), $kernel);
+        self::assertSame(0, $migrate->getStatusCode());
+        self::assertFalse($users->getSchema()->hasColumn('legacy_column'));
     }
 
     public function testSplitGeneratesOneFilePerChangedTable(): void
