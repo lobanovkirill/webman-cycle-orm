@@ -12,6 +12,12 @@ use KLobanov\CycleOrm\Contract\ContextStoreInterface;
  *
  * Used in tests and in non-webman runtimes; `destroy()` replays the
  * `onDestroy` callbacks exactly once, mimicking the webman request end.
+ *
+ * The store is reusable: like `WebmanContextStore` after `Context::destroy()`,
+ * it revives once the current context ends — `set()`/`onDestroy()` calls made
+ * afterwards belong to the next context and are released by the next
+ * `destroy()`. This keeps leases acquired after `destroy()` from leaking in
+ * long-lived non-webman runtimes (timers, daemons) that reuse one store.
  */
 final class ArrayContextStore implements ContextStoreInterface
 {
@@ -20,8 +26,6 @@ final class ArrayContextStore implements ContextStoreInterface
 
     /** @var list<Closure> */
     private array $callbacks = [];
-
-    private bool $destroyed = false;
 
     public function has(string $key): bool
     {
@@ -40,29 +44,26 @@ final class ArrayContextStore implements ContextStoreInterface
 
     public function onDestroy(Closure $callback): void
     {
-        if ($this->destroyed) {
-            return;
-        }
-
         $this->callbacks[] = $callback;
     }
 
     /**
      * End the current context: replay the `onDestroy` callbacks exactly once
-     * (in reverse registration order) and clear the stored values.
+     * (in reverse registration order) and clear the stored values. The store
+     * is left in its initial state, ready for the next context.
+     *
+     * The callbacks are detached before being invoked: a re-entrant
+     * `destroy()` (or a callback registering another callback) must not
+     * replay them a second time.
      */
     public function destroy(): void
     {
-        if ($this->destroyed) {
-            return;
-        }
+        $callbacks = $this->callbacks;
+        $this->callbacks = [];
+        $this->values = [];
 
-        $this->destroyed = true;
-
-        foreach (array_reverse($this->callbacks) as $callback) {
+        foreach (array_reverse($callbacks) as $callback) {
             $callback();
         }
-
-        $this->values = [];
     }
 }

@@ -55,16 +55,50 @@ final class ArrayContextStoreTest extends TestCase
         self::assertFalse($store->has('key'));
     }
 
-    public function testOnDestroyAfterDestroyIsIgnored(): void
+    public function testCallbackRegisteredAfterDestroyFiresOnNextDestroy(): void
     {
         $store = new ArrayContextStore();
         $store->destroy();
 
-        $called = false;
-        $store->onDestroy(static function () use (&$called): void {
-            $called = true;
+        $calls = 0;
+        $store->onDestroy(static function () use (&$calls): void {
+            ++$calls;
         });
 
-        self::assertFalse($called);
+        self::assertSame(0, $calls);
+
+        $store->destroy();
+
+        self::assertSame(1, $calls);
+    }
+
+    public function testStoreIsReusableAcrossContexts(): void
+    {
+        $store = new ArrayContextStore();
+        $calls = [];
+
+        $store->set('key', 'first');
+        $store->onDestroy(static function () use (&$calls): void {
+            $calls[] = 'first';
+        });
+
+        $store->destroy();
+
+        self::assertSame(['first'], $calls);
+        self::assertFalse($store->has('key'));
+
+        $store->set('key', 'second');
+        $store->onDestroy(static function () use (&$calls): void {
+            $calls[] = 'second';
+        });
+
+        self::assertTrue($store->has('key'));
+        self::assertSame('second', $store->get('key'));
+
+        $store->destroy();
+
+        // The first context's callback must not replay; the second one fires.
+        self::assertSame(['first', 'second'], $calls);
+        self::assertFalse($store->has('key'));
     }
 }
