@@ -57,6 +57,31 @@ final class LevelFilterLoggerTest extends TestCase
         self::assertSame([[LogLevel::ERROR, 'error']], $inner->records);
     }
 
+    public function testStringableLevelIsNormalized(): void
+    {
+        $inner = new RecordingLogger();
+        $logger = new LevelFilterLogger($inner, LogLevel::WARNING);
+
+        $debug = new class implements Stringable {
+            public function __toString(): string
+            {
+                return LogLevel::DEBUG;
+            }
+        };
+        $error = new class implements Stringable {
+            public function __toString(): string
+            {
+                return LogLevel::ERROR;
+            }
+        };
+
+        // Before the fix an object level blew up with "Illegal offset type".
+        $logger->log($debug, 'quiet');
+        $logger->log($error, 'loud');
+
+        self::assertSame([[LogLevel::ERROR, 'loud']], $inner->records);
+    }
+
     public function testContextIsForwarded(): void
     {
         $inner = new RecordingLogger();

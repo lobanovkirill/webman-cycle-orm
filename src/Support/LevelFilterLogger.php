@@ -12,6 +12,10 @@ use Stringable;
 /**
  * Filters log records below the configured severity (e.g. hide SQL `debug`
  * noise in production while keeping warnings/errors).
+ *
+ * PSR-3 allows the level to be any `Stringable`, not only a plain string —
+ * such levels are normalized to a string before the threshold comparison
+ * (an object used as an array offset would throw a `TypeError`).
  */
 final class LevelFilterLogger extends AbstractLogger
 {
@@ -37,6 +41,10 @@ final class LevelFilterLogger extends AbstractLogger
 
     public function log(mixed $level, string|Stringable $message, array $context = []): void
     {
+        if ($level instanceof Stringable) {
+            $level = (string) $level;
+        }
+
         if ((self::ORDER[$level] ?? self::ORDER[LogLevel::DEBUG]) < $this->threshold) {
             return;
         }
