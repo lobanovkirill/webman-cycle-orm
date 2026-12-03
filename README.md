@@ -574,9 +574,20 @@ described above is a safety net for **manual** `$db->begin()` without a matching
   ```php
   use KLobanov\CycleOrm\Cycle;
 
-  // WRONG: the lease lives and dies with the helper fiber/coroutine
+  // WRONG (Fiber): the lease lives and dies with the helper fiber
   $fiber = new Fiber(static function (): void {
-      Cycle::database()->getDriver()->beginTransaction(); // rolled back on fiber end
+      Cycle::database()->getDriver()->beginTransaction(); // rolled back when the fiber ends
+  });
+  $fiber->start();
+
+  // WRONG (Swoole): same trap, and the rollback fires immediately at coroutine end
+  \Swoole\Coroutine::create(static function (): void {
+      Cycle::database()->getDriver()->beginTransaction(); // rolled back when the coroutine ends
+  });
+
+  // WRONG (Swow): the lease is released once the finished coroutine is collected
+  \Swow\Coroutine::run(static function (): void {
+      Cycle::database()->getDriver()->beginTransaction(); // rolled back after the coroutine ends
   });
 
   // RIGHT: touch the database in the request fiber/coroutine

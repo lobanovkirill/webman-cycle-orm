@@ -575,9 +575,20 @@ final class QuantityManager
   ```php
   use KLobanov\CycleOrm\Cycle;
 
-  // НЕПРАВИЛЬНО: lease живёт и умирает вместе с вспомогательным файбером/корутиной
+  // НЕПРАВИЛЬНО (Fiber): lease живёт и умирает вместе с вспомогательным файбером
   $fiber = new Fiber(static function (): void {
       Cycle::database()->getDriver()->beginTransaction(); // откатится при завершении файбера
+  });
+  $fiber->start();
+
+  // НЕПРАВИЛЬНО (Swoole): та же ловушка, и откат срабатывает сразу при завершении корутины
+  \Swoole\Coroutine::create(static function (): void {
+      Cycle::database()->getDriver()->beginTransaction(); // откатится при завершении корутины
+  });
+
+  // НЕПРАВИЛЬНО (Swow): lease освобождается при сборке завершённой корутины GC
+  \Swow\Coroutine::run(static function (): void {
+      Cycle::database()->getDriver()->beginTransaction(); // откатится после завершения корутины
   });
 
   // ПРАВИЛЬНО: обращайтесь к БД из файбера/корутины запроса
