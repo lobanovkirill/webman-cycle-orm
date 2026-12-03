@@ -11,6 +11,7 @@ use KLobanov\CycleOrm\Schema\CachedSchemaFactory;
 use KLobanov\CycleOrm\Tests\Fixture\Sqlite;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 use RuntimeException;
 use stdClass;
 
@@ -88,6 +89,48 @@ final class CachedSchemaFactoryTest extends TestCase
         $this->expectExceptionMessage('Invalid schema cache');
 
         $factory->build();
+    }
+
+    public function testDumpPreservesEverySchemaInterfaceKey(): void
+    {
+        // Enumerate the interface constants via reflection as well: the
+        // invariant under test is "dump() covers every SchemaInterface key",
+        // so a constant added by a cycle/orm update joins the test for free.
+        /** @var array<string, int> $constants */
+        $constants = new ReflectionClass(SchemaInterface::class)->getConstants();
+        $constants = array_filter($constants, is_int(...));
+
+        $role = [];
+        foreach ($constants as $name => $key) {
+            // The Schema constructor strips ROLE (the role name is the array
+            // key, define($role, ROLE) is always null) and normalizes
+            // RELATIONS/CHILDREN, so those must be arrays; every other key
+            // round-trips as an opaque marker.
+            if ($key === SchemaInterface::ROLE) {
+                continue;
+            }
+
+            $role[$key] = \in_array($key, [SchemaInterface::RELATIONS, SchemaInterface::CHILDREN], true)
+                ? []
+                : 'marker-' . $name;
+        }
+
+        $cacheFile = $this->directory . '/schema.php';
+        $factory = new CachedSchemaFactory(new CountingSchemaFactory(), $cacheFile);
+
+        $factory->dump(new Schema(['user' => $role]));
+
+        $loaded = include $cacheFile;
+
+        self::assertIsArray($loaded);
+        foreach ($constants as $name => $key) {
+            if ($key === SchemaInterface::ROLE) {
+                continue;
+            }
+
+            self::assertArrayHasKey($key, $loaded['user'], $name);
+            self::assertSame($role[$key], $loaded['user'][$key], $name);
+        }
     }
 
     private function schema(): SchemaInterface

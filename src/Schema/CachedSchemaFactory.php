@@ -7,6 +7,7 @@ namespace KLobanov\CycleOrm\Schema;
 use Cycle\ORM\Schema;
 use Cycle\ORM\SchemaInterface;
 use KLobanov\CycleOrm\Contract\SchemaFactoryInterface;
+use ReflectionClass;
 use RuntimeException;
 use Throwable;
 
@@ -101,36 +102,24 @@ final readonly class CachedSchemaFactory implements SchemaFactoryInterface
     /**
      * Schema keys are integer constants (see {@see SchemaInterface}).
      *
+     * The keys are enumerated via reflection instead of a hardcoded list: a
+     * new `SchemaInterface` constant added by a cycle/orm update must not be
+     * silently dropped from the cache. The list is memoized for the process
+     * lifetime — `dump()` calls this method once per role.
+     *
      * @return array<int, mixed>
      */
     private function extractRole(SchemaInterface $schema, string $role): array
     {
-        $result = [];
+        /** @var list<int>|null $keys */
+        static $keys = null;
 
-        // SchemaInterface has no "ALL" constant; enumerate every known key.
-        $keys = [
-            SchemaInterface::ROLE,
-            SchemaInterface::ENTITY,
-            SchemaInterface::MAPPER,
-            SchemaInterface::SOURCE,
-            SchemaInterface::REPOSITORY,
-            SchemaInterface::DATABASE,
-            SchemaInterface::TABLE,
-            SchemaInterface::PRIMARY_KEY,
-            SchemaInterface::FIND_BY_KEYS,
-            SchemaInterface::COLUMNS,
-            SchemaInterface::RELATIONS,
-            SchemaInterface::CHILDREN,
-            SchemaInterface::SCOPE,
-            SchemaInterface::TYPECAST,
-            SchemaInterface::SCHEMA,
-            SchemaInterface::PARENT,
-            SchemaInterface::PARENT_KEY,
-            SchemaInterface::DISCRIMINATOR,
-            SchemaInterface::LISTENERS,
-            SchemaInterface::TYPECAST_HANDLER,
-            SchemaInterface::GENERATED_FIELDS,
-        ];
+        $keys ??= array_values(array_filter(
+            new ReflectionClass(SchemaInterface::class)->getConstants(),
+            is_int(...),
+        ));
+
+        $result = [];
 
         foreach ($keys as $key) {
             $value = $schema->define($role, $key);
