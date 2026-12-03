@@ -2,8 +2,13 @@ DOCKER_COMPOSE := docker compose
 RUN := $(DOCKER_COMPOSE) run --rm --no-deps
 PHP := $(RUN) php
 # Server-database runs cover the DSN smoke test plus the relation/inheritance
-# matrices (they pick the CYCLE_TEST_* env up through tests/Fixture/ServerDatabase).
-SERVER_DB_FILTER := DsnConnectionTest|Relation|Inheritance
+# matrices and the non-HTTP context test (they pick the CYCLE_TEST_* env up
+# through tests/Fixture/ServerDatabase).
+SERVER_DB_FILTER := DsnConnectionTest|Relation|Inheritance|NonHttp
+# Optional: `make test-mysql CONNECTION_SOURCE=per-context` reruns the
+# server-database tests with another connection strategy (default: pooled;
+# NonHttpContextTest defaults to per-context).
+CONN_SRC := $(if $(CONNECTION_SOURCE),-e CYCLE_TEST_CONNECTION_SOURCE=$(CONNECTION_SOURCE))
 
 .PHONY: install test test-unit test-functional test-integration test-mysql test-mariadb test-postgres test-mysql-swoole test-mysql-swow test-mariadb-swoole test-mariadb-swow test-postgres-swoole test-postgres-swow test-swoole test-swow stan sh build
 
@@ -24,55 +29,55 @@ test-integration: ## Run the Integration test suite
 
 test-mysql: ## Run the server-database tests against MySQL
 	$(DOCKER_COMPOSE) up -d --wait mysql
-	$(RUN) -e CYCLE_TEST_DRIVER=mysql -e CYCLE_TEST_HOST=mysql -e CYCLE_TEST_PORT=3306 \
+	$(RUN) $(CONN_SRC) -e CYCLE_TEST_DRIVER=mysql -e CYCLE_TEST_HOST=mysql -e CYCLE_TEST_PORT=3306 \
 		-e CYCLE_TEST_DATABASE=cycle -e CYCLE_TEST_USER=root -e CYCLE_TEST_PASSWORD=root \
 		php vendor/bin/phpunit --filter '$(SERVER_DB_FILTER)'
 
 test-mariadb: ## Run the server-database tests against MariaDB
 	$(DOCKER_COMPOSE) up -d --wait mariadb
-	$(RUN) -e CYCLE_TEST_DRIVER=mysql -e CYCLE_TEST_HOST=mariadb -e CYCLE_TEST_PORT=3306 \
+	$(RUN) $(CONN_SRC) -e CYCLE_TEST_DRIVER=mysql -e CYCLE_TEST_HOST=mariadb -e CYCLE_TEST_PORT=3306 \
 		-e CYCLE_TEST_DATABASE=cycle -e CYCLE_TEST_USER=root -e CYCLE_TEST_PASSWORD=root \
 		php vendor/bin/phpunit --filter '$(SERVER_DB_FILTER)'
 
 test-postgres: ## Run the server-database tests against PostgreSQL
 	$(DOCKER_COMPOSE) up -d --wait postgres
-	$(RUN) -e CYCLE_TEST_DRIVER=pgsql -e CYCLE_TEST_HOST=postgres -e CYCLE_TEST_PORT=5432 \
+	$(RUN) $(CONN_SRC) -e CYCLE_TEST_DRIVER=pgsql -e CYCLE_TEST_HOST=postgres -e CYCLE_TEST_PORT=5432 \
 		-e CYCLE_TEST_DATABASE=cycle -e CYCLE_TEST_USER=postgres -e CYCLE_TEST_PASSWORD=postgres \
 		php vendor/bin/phpunit --filter '$(SERVER_DB_FILTER)'
 
 test-mysql-swoole: ## Run the server-database tests against MySQL under Swoole
 	$(DOCKER_COMPOSE) up -d --wait mysql
-	$(RUN) -e CYCLE_TEST_DRIVER=mysql -e CYCLE_TEST_HOST=mysql -e CYCLE_TEST_PORT=3306 \
+	$(RUN) $(CONN_SRC) -e CYCLE_TEST_DRIVER=mysql -e CYCLE_TEST_HOST=mysql -e CYCLE_TEST_PORT=3306 \
 		-e CYCLE_TEST_DATABASE=cycle -e CYCLE_TEST_USER=root -e CYCLE_TEST_PASSWORD=root \
 		php-swoole vendor/bin/phpunit --filter '$(SERVER_DB_FILTER)'
 
 test-mysql-swow: ## Run the server-database tests against MySQL under Swow
 	$(DOCKER_COMPOSE) up -d --wait mysql
-	$(RUN) -e CYCLE_TEST_DRIVER=mysql -e CYCLE_TEST_HOST=mysql -e CYCLE_TEST_PORT=3306 \
+	$(RUN) $(CONN_SRC) -e CYCLE_TEST_DRIVER=mysql -e CYCLE_TEST_HOST=mysql -e CYCLE_TEST_PORT=3306 \
 		-e CYCLE_TEST_DATABASE=cycle -e CYCLE_TEST_USER=root -e CYCLE_TEST_PASSWORD=root \
 		php-swow vendor/bin/phpunit --filter '$(SERVER_DB_FILTER)'
 
 test-mariadb-swoole: ## Run the server-database tests against MariaDB under Swoole
 	$(DOCKER_COMPOSE) up -d --wait mariadb
-	$(RUN) -e CYCLE_TEST_DRIVER=mysql -e CYCLE_TEST_HOST=mariadb -e CYCLE_TEST_PORT=3306 \
+	$(RUN) $(CONN_SRC) -e CYCLE_TEST_DRIVER=mysql -e CYCLE_TEST_HOST=mariadb -e CYCLE_TEST_PORT=3306 \
 		-e CYCLE_TEST_DATABASE=cycle -e CYCLE_TEST_USER=root -e CYCLE_TEST_PASSWORD=root \
 		php-swoole vendor/bin/phpunit --filter '$(SERVER_DB_FILTER)'
 
 test-mariadb-swow: ## Run the server-database tests against MariaDB under Swow
 	$(DOCKER_COMPOSE) up -d --wait mariadb
-	$(RUN) -e CYCLE_TEST_DRIVER=mysql -e CYCLE_TEST_HOST=mariadb -e CYCLE_TEST_PORT=3306 \
+	$(RUN) $(CONN_SRC) -e CYCLE_TEST_DRIVER=mysql -e CYCLE_TEST_HOST=mariadb -e CYCLE_TEST_PORT=3306 \
 		-e CYCLE_TEST_DATABASE=cycle -e CYCLE_TEST_USER=root -e CYCLE_TEST_PASSWORD=root \
 		php-swow vendor/bin/phpunit --filter '$(SERVER_DB_FILTER)'
 
 test-postgres-swoole: ## Run the server-database tests against PostgreSQL under Swoole
 	$(DOCKER_COMPOSE) up -d --wait postgres
-	$(RUN) -e CYCLE_TEST_DRIVER=pgsql -e CYCLE_TEST_HOST=postgres -e CYCLE_TEST_PORT=5432 \
+	$(RUN) $(CONN_SRC) -e CYCLE_TEST_DRIVER=pgsql -e CYCLE_TEST_HOST=postgres -e CYCLE_TEST_PORT=5432 \
 		-e CYCLE_TEST_DATABASE=cycle -e CYCLE_TEST_USER=postgres -e CYCLE_TEST_PASSWORD=postgres \
 		php-swoole vendor/bin/phpunit --filter '$(SERVER_DB_FILTER)'
 
 test-postgres-swow: ## Run the server-database tests against PostgreSQL under Swow
 	$(DOCKER_COMPOSE) up -d --wait postgres
-	$(RUN) -e CYCLE_TEST_DRIVER=pgsql -e CYCLE_TEST_HOST=postgres -e CYCLE_TEST_PORT=5432 \
+	$(RUN) $(CONN_SRC) -e CYCLE_TEST_DRIVER=pgsql -e CYCLE_TEST_HOST=postgres -e CYCLE_TEST_PORT=5432 \
 		-e CYCLE_TEST_DATABASE=cycle -e CYCLE_TEST_USER=postgres -e CYCLE_TEST_PASSWORD=postgres \
 		php-swow vendor/bin/phpunit --filter '$(SERVER_DB_FILTER)'
 

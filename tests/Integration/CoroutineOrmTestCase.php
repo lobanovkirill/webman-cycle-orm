@@ -70,9 +70,16 @@ abstract class CoroutineOrmTestCase extends TestCase
      * Builds the plugin kernel over the given fixture entity directory
      * (relative to tests/Fixture), backed by a fresh SQLite file or by the
      * env-configured server database.
+     *
+     * The connection strategy defaults to `pooled`; the
+     * CYCLE_TEST_CONNECTION_SOURCE env overrides it (see
+     * {@see ServerDatabase::connectionSource()}), an explicit argument
+     * overrides both.
      */
-    protected function buildKernel(string $entities, string $name, string $connectionSource = 'pooled'): Kernel
+    protected function buildKernel(string $entities, string $name, ?string $connectionSource = null): Kernel
     {
+        $connectionSource ??= ServerDatabase::connectionSource() ?? 'pooled';
+
         $overrides = [
             'connection_source' => $connectionSource,
             'orm' => [

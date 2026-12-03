@@ -42,7 +42,7 @@ Namespace: `KLobanov\CycleOrm\` → `src/` (PSR-4). Tests namespace:
   (all suites), `make test-unit` / `make test-functional` / `make test-integration`,
   `make test-mysql` / `make test-mariadb` / `make test-postgres` (server-database
   tests against opt-in compose services; the filter also covers the
-  relation/inheritance matrices), `make test-{mysql,mariadb,postgres}-swoole` /
+  relation/inheritance matrices and the non-HTTP context test), `make test-{mysql,mariadb,postgres}-swoole` /
   `make test-{mysql,mariadb,postgres}-swow` (the same server-database tests in
   the coroutine images), `make test-swoole` / `make test-swow`
   (full suite in images with the coroutine extensions), `make stan`,
@@ -209,8 +209,7 @@ The codebase deliberately follows SOLID and is heavily documented as such:
     `Webman\Config`, `Bootstrap::start()`, `support\Container`, `support\Context`
     and the `Cycle` facade. `tests/Integration/WebmanApp.php` boots/resets it.
     `OrmFiberLeaseTest` covers the fiber-safety regression (cascade persists in
-    fibers with the pooled source); `NonHttpContextTest` covers the
-    timer/custom-process pattern (`Cycle::destroyContext()` per iteration);
+    fibers with the pooled source);
     `SwooleCoroutineTest` / `SwowCoroutineTest`
     run the stack under the Swoole/Swow context drivers and are skipped unless
     the extension is loaded (see `make test-swoole` / `make test-swow`).
@@ -220,9 +219,13 @@ The codebase deliberately follows SOLID and is heavily documented as such:
     syncs tables, and runs the write phase inside a fiber / Swoole / Swow
     coroutine (`runtimes()` data provider; missing extensions skip). Built on
     it: `tests/Integration/Relation/` (HasOne, HasMany, BelongsTo, RefersTo,
-    ManyToMany with a pivot entity, morphed HasOne/HasMany/BelongsToMorphed)
-    and `tests/Integration/Inheritance/` (STI and JTI polymorphic
-    persist/select). Writes run inside the runtime, assertions run in a fresh
+    ManyToMany with a pivot entity, morphed HasOne/HasMany/BelongsToMorphed),
+    `tests/Integration/Inheritance/` (STI and JTI polymorphic
+    persist/select) and `tests/Integration/NonHttpContextTest.php` (the
+    timer/custom-process pattern: every iteration ends its own context via
+    `ContextStoreInterface::destroy()` — `per-context` source so the release is
+    observable as a disconnected driver). Writes run inside the runtime,
+    assertions run in a fresh
     context (fresh connection + fresh ORM heap) after `Context::destroy()`.
 - Shared fixtures live in `tests/Fixture`: annotated entities (`Entity/User.php`,
   `Entity/Post.php`, the cascade-persisted has-many pair in `EntityRelation/`,
@@ -234,7 +237,10 @@ The codebase deliberately follows SOLID and is heavily documented as such:
   `BehaviorContainer` PSR-11 stub),
   `Sqlite.php` (driver/settings/dir helpers), `ServerDatabase.php` (env-driven
   `CYCLE_TEST_*` access to MySQL/MariaDB/PostgreSQL, shared by
-  `DsnConnectionTest` and `CoroutineOrmTestCase`), `MigrationFile.php` (writes
+  `DsnConnectionTest` and `CoroutineOrmTestCase`; `CYCLE_TEST_CONNECTION_SOURCE`
+  reruns the runtime matrices with another connection strategy — exposed as
+  `make test-{mysql,mariadb,postgres}[-swoole|-swow] CONNECTION_SOURCE=…`),
+  `MigrationFile.php` (writes
   `cycle/migrations`-style fixture migrations), `coroutine-stubs.php` (PHPStan
   stubs for the optional Swoole/Swow symbols).
 - phpunit runs with `failOnRisky` and `failOnWarning` — tests must not emit
@@ -267,8 +273,9 @@ GitHub Actions workflow: `.github/workflows/main.yml` (triggers: pushes to
 - `sqlite` — the full test suite (Unit + Functional + Integration) on
   PHP 8.4 / 8.5 / 8.6 with SQLite.
 - `mysql`, `mariadb`, `postgres` — matrix of PHP 8.4 / 8.5 / 8.6 against a
-  service container each, running `--filter 'DsnConnectionTest|Relation|Inheritance'`
-  (the DSN smoke test plus the relation/inheritance matrices on the fiber
+  service container each, running `--filter 'DsnConnectionTest|Relation|Inheritance|NonHttp'`
+  (the DSN smoke test plus the relation/inheritance matrices and the non-HTTP
+  context test on the fiber
   runtime; env-driven: `CYCLE_TEST_DRIVER/HOST/PORT/DATABASE/USER/PASSWORD` via
   `tests/Fixture/ServerDatabase.php`, skipped locally when the env is absent).
   The Swoole/Swow variants of the server-database runs are local-only

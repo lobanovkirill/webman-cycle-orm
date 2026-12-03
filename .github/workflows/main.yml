@@ -142,7 +142,7 @@ jobs:
         run: composer update --prefer-dist --no-interaction
 
       - name: 🧪 Server database tests
-        run: vendor/bin/phpunit --filter 'DsnConnectionTest|Relation|Inheritance'
+        run: vendor/bin/phpunit --filter 'DsnConnectionTest|Relation|Inheritance|NonHttp'
 
   mariadb:
     name: MariaDB smoke · PHP ${{ matrix.php }}
@@ -189,7 +189,7 @@ jobs:
         run: composer update --prefer-dist --no-interaction
 
       - name: 🧪 Server database tests
-        run: vendor/bin/phpunit --filter 'DsnConnectionTest|Relation|Inheritance'
+        run: vendor/bin/phpunit --filter 'DsnConnectionTest|Relation|Inheritance|NonHttp'
 
   postgres:
     name: PostgreSQL smoke · PHP ${{ matrix.php }}
@@ -237,4 +237,4 @@ jobs:
         run: composer update --prefer-dist --no-interaction
 
       - name: 🧪 Server database tests
-        run: vendor/bin/phpunit --filter 'DsnConnectionTest|Relation|Inheritance'
+        run: vendor/bin/phpunit --filter 'DsnConnectionTest|Relation|Inheritance|NonHttp'

@@ -17,6 +17,12 @@ use RuntimeException;
  *   CYCLE_TEST_DRIVER=mysql|pgsql, CYCLE_TEST_HOST, CYCLE_TEST_PORT,
  *   CYCLE_TEST_DATABASE, CYCLE_TEST_USER, CYCLE_TEST_PASSWORD.
  *
+ * Additionally, CYCLE_TEST_CONNECTION_SOURCE=per-context|pooled|process-shared
+ * overrides the connection strategy the runtime-matrix tests run with
+ * ({@see connectionSource()}); when unset, each test keeps its own default
+ * (`pooled` for the relation/inheritance matrices, `per-context` for the
+ * non-HTTP context test).
+ *
  * When the env is absent (local SQLite-only runs) {@see isConfigured()}
  * returns false and the tests either skip or fall back to SQLite.
  */
@@ -25,6 +31,25 @@ final class ServerDatabase
     public static function isConfigured(): bool
     {
         return getenv('CYCLE_TEST_DRIVER') !== false;
+    }
+
+    /**
+     * The connection strategy requested via CYCLE_TEST_CONNECTION_SOURCE,
+     * or null when the env is absent (tests then use their own defaults).
+     */
+    public static function connectionSource(): ?string
+    {
+        $source = getenv('CYCLE_TEST_CONNECTION_SOURCE');
+
+        if ($source === false) {
+            return null;
+        }
+
+        if (!\in_array($source, ['per-context', 'pooled', 'process-shared'], true)) {
+            throw new RuntimeException("Unsupported CYCLE_TEST_CONNECTION_SOURCE `{$source}`.");
+        }
+
+        return $source;
     }
 
     public static function driverConfig(): MySQLDriverConfig|PostgresDriverConfig
