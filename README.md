@@ -549,8 +549,35 @@ described above is a safety net for **manual** `$db->begin()` without a matching
   });
   ```
 
-  Never call `destroyContext()` in the middle of an HTTP request — it wipes the whole
-  webman context, including the current `Request`.
+  A custom Workerman process follows the same pattern — one context per loop
+  iteration:
+
+  ```php
+  use KLobanov\CycleOrm\Cycle;
+  use Workerman\Worker;
+
+  $worker = new Worker();
+  $worker->onWorkerStart = static function (): void {
+      while (true) {
+          try {
+              // one iteration: fetch a job, write the result, …
+              $row = Cycle::database()->query('SELECT COUNT(*) FROM users')->fetch();
+          } finally {
+              Cycle::destroyContext(); // end of the iteration = end of the "request"
+          }
+          sleep(5);
+      }
+  };
+  ```
+
+  Rules for non-HTTP code:
+
+  - every tick/iteration is a separate context — call `destroyContext()` exactly once,
+    in a `finally` block, never in the middle of the logic;
+  - never cache the connection or ORM instance in long-lived properties — acquire them
+    via `Cycle::database()` / `Cycle::orm()` / `Cycle::em()` on every iteration;
+  - never call `destroyContext()` in the middle of an HTTP request — it wipes the
+    whole webman context, including the current `Request`.
 - **A lease is bound to the fiber (or coroutine) that first called `database()`.**
   The binding works the same under every supported runtime — only the "unit of
   isolation" changes:
@@ -607,9 +634,10 @@ described above is a safety net for **manual** `$db->begin()` without a matching
   in mind when inspecting connection state in your own cleanup or diagnostic code.
 
 Everything described above is covered by the test suite: functional tests exercise the
-rollback-on-release path for all three connection strategies, and the same scenario is
+rollback-on-release path for all three connection strategies, the same scenario is
 verified against real MySQL/MariaDB/PostgreSQL servers in CI
-(`tests/Functional/Database/DsnConnectionTest.php`).
+(`tests/Functional/Database/DsnConnectionTest.php`), and the timer/custom-process
+pattern is covered by `tests/Integration/NonHttpContextTest.php`.
 
 ## Testing & development
 

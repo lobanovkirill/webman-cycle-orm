@@ -550,8 +550,36 @@ final class QuantityManager
   });
   ```
 
-  Никогда не вызывайте `destroyContext()` посреди HTTP-запроса — метод очищает весь
-  контекст webman, включая текущий `Request`.
+  Кастомный процесс Workerman следует тому же паттерну — один контекст на итерацию
+  цикла:
+
+  ```php
+  use KLobanov\CycleOrm\Cycle;
+  use Workerman\Worker;
+
+  $worker = new Worker();
+  $worker->onWorkerStart = static function (): void {
+      while (true) {
+          try {
+              // одна итерация: забрать задачу, записать результат, …
+              $row = Cycle::database()->query('SELECT COUNT(*) FROM users')->fetch();
+          } finally {
+              Cycle::destroyContext(); // конец итерации = конец «запроса»
+          }
+          sleep(5);
+      }
+  };
+  ```
+
+  Правила для не-HTTP кода:
+
+  - каждый тик/итерация — отдельный контекст: вызывайте `destroyContext()` ровно один
+    раз, в блоке `finally`, а не посреди логики;
+  - никогда не кэшируйте соединение или ORM-инстанс в долгоживущих свойствах —
+    получайте их через `Cycle::database()` / `Cycle::orm()` / `Cycle::em()` на каждой
+    итерации;
+  - никогда не вызывайте `destroyContext()` посреди HTTP-запроса — метод очищает весь
+    контекст webman, включая текущий `Request`.
 - **Lease привязан к файберу (или корутине), впервые вызвавшему `database()`.**
   Привязка работает одинаково во всех поддерживаемых рантаймах — меняется только
   «единица изоляции»:
@@ -609,9 +637,10 @@ final class QuantityManager
   очистки или диагностики.
 
 Всё описанное выше покрыто тестами: функциональные тесты проверяют откат при
-освобождении для всех трёх стратегий подключения, а тот же сценарий прогоняется
+освобождении для всех трёх стратегий подключения, тот же сценарий прогоняется
 на реальных серверах MySQL/MariaDB/PostgreSQL в CI
-(`tests/Functional/Database/DsnConnectionTest.php`).
+(`tests/Functional/Database/DsnConnectionTest.php`), а паттерн таймера/кастомного
+процесса покрыт тестом `tests/Integration/NonHttpContextTest.php`.
 
 ## Тестирование и разработка
 

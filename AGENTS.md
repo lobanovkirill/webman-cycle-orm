@@ -209,7 +209,9 @@ The codebase deliberately follows SOLID and is heavily documented as such:
     `Webman\Config`, `Bootstrap::start()`, `support\Container`, `support\Context`
     and the `Cycle` facade. `tests/Integration/WebmanApp.php` boots/resets it.
     `OrmFiberLeaseTest` covers the fiber-safety regression (cascade persists in
-    fibers with the pooled source); `SwooleCoroutineTest` / `SwowCoroutineTest`
+    fibers with the pooled source); `NonHttpContextTest` covers the
+    timer/custom-process pattern (`Cycle::destroyContext()` per iteration);
+    `SwooleCoroutineTest` / `SwowCoroutineTest`
     run the stack under the Swoole/Swow context drivers and are skipped unless
     the extension is loaded (see `make test-swoole` / `make test-swow`).
     `tests/Integration/CoroutineOrmTestCase.php` is the shared base for the
