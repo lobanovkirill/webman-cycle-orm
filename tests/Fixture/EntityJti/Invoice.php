@@ -13,5 +13,5 @@ use Cycle\Annotated\Annotation\Inheritance\JoinedTable;
 class Invoice extends Document
 {
     #[Column(type: 'float', nullable: true)]
-    protected ?float $total = null;
+    public ?float $total = null;
 }

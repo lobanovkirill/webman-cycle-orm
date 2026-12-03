@@ -4,14 +4,10 @@ declare(strict_types=1);
 
 namespace KLobanov\CycleOrm\Tests\Functional\Database;
 
-use Cycle\Database\Config\MySQL\TcpConnectionConfig as MySQLTcpConnectionConfig;
-use Cycle\Database\Config\Postgres\TcpConnectionConfig as PostgresTcpConnectionConfig;
 use Cycle\Database\Table;
 use Cycle\Schema\Generator\SyncTables;
 use Fiber;
 use KLobanov\CycleOrm\Config\DatabaseConfig;
-use KLobanov\CycleOrm\Config\MySQLDriverConfig;
-use KLobanov\CycleOrm\Config\PostgresDriverConfig;
 use KLobanov\CycleOrm\Database\DatabaseManager;
 use KLobanov\CycleOrm\Database\PerContextConnectionSource;
 use KLobanov\CycleOrm\KernelBuilder;
@@ -19,9 +15,9 @@ use KLobanov\CycleOrm\Schema\RegistryResolver;
 use KLobanov\CycleOrm\Support\ArrayContextStore;
 use KLobanov\CycleOrm\Support\WebmanContextStore;
 use KLobanov\CycleOrm\Tests\Fixture\EntityRelation\Author;
+use KLobanov\CycleOrm\Tests\Fixture\ServerDatabase;
 use KLobanov\CycleOrm\Tests\Fixture\Sqlite;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 use support\Context;
 
 /**
@@ -38,7 +34,7 @@ final class DsnConnectionTest extends TestCase
 {
     protected function setUp(): void
     {
-        if (getenv('CYCLE_TEST_DRIVER') === false) {
+        if (!ServerDatabase::isConfigured()) {
             self::markTestSkipped('CYCLE_TEST_DRIVER is not set; server database smoke tests run only in CI.');
         }
     }
@@ -142,7 +138,7 @@ final class DsnConnectionTest extends TestCase
                 'database' => [
                     'default' => 'default',
                     'databases' => ['default' => ['connection' => 'server']],
-                    'connections' => ['server' => $this->driverConfig()],
+                    'connections' => ['server' => ServerDatabase::driverConfig()],
                 ],
                 'orm' => [
                     'mode' => 'annotated',
@@ -188,46 +184,7 @@ final class DsnConnectionTest extends TestCase
         return new DatabaseConfig([
             'default' => 'default',
             'databases' => ['default' => ['connection' => $driver]],
-            'connections' => [$driver => $this->driverConfig()],
+            'connections' => [$driver => ServerDatabase::driverConfig()],
         ]);
-    }
-
-    private function driverConfig(): MySQLDriverConfig|PostgresDriverConfig
-    {
-        $driver = (string)getenv('CYCLE_TEST_DRIVER');
-        $host = (string)getenv('CYCLE_TEST_HOST');
-        $port = (int)getenv('CYCLE_TEST_PORT');
-        $database = (string)getenv('CYCLE_TEST_DATABASE');
-        $user = (string)getenv('CYCLE_TEST_USER');
-        $password = (string)getenv('CYCLE_TEST_PASSWORD');
-
-        if ($driver !== 'mysql' && $driver !== 'pgsql') {
-            throw new RuntimeException("Unsupported CYCLE_TEST_DRIVER `{$driver}`.");
-        }
-
-        \assert($host !== '' && $database !== '' && $user !== '' && $password !== '');
-        \assert($port > 0);
-
-        return match ($driver) {
-            'mysql' => new MySQLDriverConfig(
-                connection: new MySQLTcpConnectionConfig(
-                    database: $database,
-                    host: $host,
-                    port: $port,
-                    charset: 'utf8mb4',
-                    user: $user,
-                    password: $password,
-                ),
-            ),
-            'pgsql' => new PostgresDriverConfig(
-                connection: new PostgresTcpConnectionConfig(
-                    database: $database,
-                    host: $host,
-                    port: $port,
-                    user: $user,
-                    password: $password,
-                ),
-            ),
-        };
     }
 }

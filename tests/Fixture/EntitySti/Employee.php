@@ -13,5 +13,5 @@ use Cycle\Annotated\Annotation\Inheritance\SingleTable;
 class Employee extends Person
 {
     #[Column(type: 'string', nullable: true)]
-    protected ?string $position = null;
+    public ?string $position = null;
 }

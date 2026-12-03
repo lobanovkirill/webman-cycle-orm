@@ -13,11 +13,11 @@ use Cycle\Annotated\Annotation\Inheritance\DiscriminatorColumn;
 class Person
 {
     #[Column(type: 'primary')]
-    protected int $id;
+    public int $id;
 
     #[Column(type: 'string')]
-    protected string $name;
+    public string $name;
 
     #[Column(type: 'string')]
-    protected string $type;
+    public string $type;
 }
