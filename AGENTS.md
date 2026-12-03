@@ -198,6 +198,12 @@ The codebase deliberately follows SOLID and is heavily documented as such:
     DatabaseManager lifecycle, ORM heap isolation, migrations, and every console
     command driven by `Symfony\Component\Console\Tester\CommandTester`
     (kernel injected via `CycleCommand::setKernel()`).
+    `tests/Functional/Feature/` (shared base `FeatureTestCase`) is the Cycle ORM
+    feature matrix from the official docs: embeddables, `#[OptimisticLock]`,
+    `#[CreatedAt]`/`#[UpdatedAt]` behaviors (through a minimal PSR-11
+    `Fixture/BehaviorContainer`), custom repositories, typecast round-trips
+    (scalars, `DateTimeImmutable`, backed enum) and the ORM select
+    (filter/order/pagination, `load()`, delete via EntityManager).
   - `tests/Integration` — the real webman stack: fixture app in
     `tests/Fixture/webman-app` (config + container + plugin app.php) loaded through
     `Webman\Config`, `Bootstrap::start()`, `support\Container`, `support\Context`
@@ -220,7 +226,10 @@ The codebase deliberately follows SOLID and is heavily documented as such:
   `Entity/Post.php`, the cascade-persisted has-many pair in `EntityRelation/`,
   plus the relation/inheritance sets `EntityRelationOneToOne/`,
   `EntityRelationManyToMany/` (with the `ArticleTag` pivot),
-  `EntityRelationRefersTo/`, `EntityRelationMorphed/`, `EntitySti/`, `EntityJti/`),
+  `EntityRelationRefersTo/`, `EntityRelationMorphed/`, `EntitySti/`, `EntityJti/`,
+  and the feature-matrix sets `EntityEmbeddable/`, `EntityOptimisticLock/`,
+  `EntityBehavior/`, `EntityRepository/`, `EntityTypecast/` with the
+  `BehaviorContainer` PSR-11 stub),
   `Sqlite.php` (driver/settings/dir helpers), `ServerDatabase.php` (env-driven
   `CYCLE_TEST_*` access to MySQL/MariaDB/PostgreSQL, shared by
   `DsnConnectionTest` and `CoroutineOrmTestCase`), `MigrationFile.php` (writes

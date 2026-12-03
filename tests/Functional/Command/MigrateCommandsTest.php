@@ -90,6 +90,53 @@ final class MigrateCommandsTest extends CommandTestCase
         self::assertStringContainsString('No outstanding migrations', $tester->getDisplay());
     }
 
+    public function testOneAndAllOptions(): void
+    {
+        $kernel = $this->kernel(migrationsDirectory: $this->migrationsDirectory);
+        $this->runCommand(new InitCommand(), $kernel);
+
+        MigrationFile::create(
+            $this->migrationsDirectory,
+            $this->namespace,
+            'CreateWidgets',
+            'create_widgets',
+            MigrationFile::widgetsBody(),
+            '20240101.000000'
+        );
+        MigrationFile::create(
+            $this->migrationsDirectory,
+            $this->namespace,
+            'CreateGadgets',
+            'create_gadgets',
+            MigrationFile::gadgetsBody(),
+            '20240101.000001'
+        );
+
+        $db = $kernel->databaseManager()->database();
+
+        // --one: only the first outstanding migration runs.
+        $one = $this->runCommand(new MigrateCommand(), $kernel, ['--one' => true]);
+        self::assertSame(0, $one->getStatusCode());
+        self::assertTrue($db->table('widgets')->exists());
+        self::assertFalse($db->table('gadgets')->exists());
+
+        // Migrate the rest.
+        $this->runCommand(new MigrateCommand(), $kernel);
+        self::assertTrue($db->table('gadgets')->exists());
+
+        // --all: replay every executed migration (down + up).
+        $replay = $this->runCommand(new ReplayCommand(), $kernel, ['--all' => true]);
+        self::assertSame(0, $replay->getStatusCode());
+        self::assertTrue($db->table('widgets')->exists());
+        self::assertTrue($db->table('gadgets')->exists());
+
+        // --all: rollback everything.
+        $rollback = $this->runCommand(new RollbackCommand(), $kernel, ['--all' => true]);
+        self::assertSame(0, $rollback->getStatusCode());
+        self::assertFalse($db->table('widgets')->exists());
+        self::assertFalse($db->table('gadgets')->exists());
+    }
+
     public function testRollbackWithoutExecutedMigrationsReportsNothingFound(): void
     {
         $kernel = $this->kernel(migrationsDirectory: $this->migrationsDirectory);

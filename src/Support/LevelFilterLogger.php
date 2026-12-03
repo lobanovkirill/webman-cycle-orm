@@ -42,7 +42,7 @@ final class LevelFilterLogger extends AbstractLogger
     public function log(mixed $level, string|Stringable $message, array $context = []): void
     {
         if ($level instanceof Stringable) {
-            $level = (string) $level;
+            $level = (string)$level;
         }
 
         if ((self::ORDER[$level] ?? self::ORDER[LogLevel::DEBUG]) < $this->threshold) {
