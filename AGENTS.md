@@ -204,6 +204,12 @@ The codebase deliberately follows SOLID and is heavily documented as such:
     `Fixture/BehaviorContainer`), custom repositories, typecast round-trips
     (scalars, `DateTimeImmutable`, backed enum) and the ORM select
     (filter/order/pagination, `load()`, delete via EntityManager).
+    `tests/Functional/Mapper/` is the mapper matrix from the official docs:
+    `StdMapper` and `ClasslessMapper` over the plain-array schema mode
+    (`ArraySchemaTestCase`, incl. runtime schema override via `$orm->with()`),
+    a custom `DatabaseMapper` (`#[Entity(mapper: …)]`), references
+    (`Reference` + custom `ReferenceInterface`) and promise-based lazy
+    relations of the default proxy mapper (`User|ReferenceInterface` union).
   - `tests/Integration` — the real webman stack: fixture app in
     `tests/Fixture/webman-app` (config + container + plugin app.php) loaded through
     `Webman\Config`, `Bootstrap::start()`, `support\Container`, `support\Context`
@@ -234,7 +240,10 @@ The codebase deliberately follows SOLID and is heavily documented as such:
   `EntityRelationRefersTo/`, `EntityRelationMorphed/`, `EntitySti/`, `EntityJti/`,
   and the feature-matrix sets `EntityEmbeddable/`, `EntityOptimisticLock/`,
   `EntityBehavior/`, `EntityRepository/`, `EntityTypecast/` with the
-  `BehaviorContainer` PSR-11 stub),
+  `BehaviorContainer` PSR-11 stub), the mapper sets `EntityMapper/`
+  (array-backed entity + custom `DatabaseMapper`), `EntityPromise/`
+  (promise/reference union-typed belongs-to) and `Reference/`
+  (`UserIdReference` custom `ReferenceInterface`),
   `Sqlite.php` (driver/settings/dir helpers), `ServerDatabase.php` (env-driven
   `CYCLE_TEST_*` access to MySQL/MariaDB/PostgreSQL, shared by
   `DsnConnectionTest` and `CoroutineOrmTestCase`; `CYCLE_TEST_CONNECTION_SOURCE`
