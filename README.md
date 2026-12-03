@@ -551,6 +551,28 @@ described above is a safety net for **manual** `$db->begin()` without a matching
 
   Never call `destroyContext()` in the middle of an HTTP request — it wipes the whole
   webman context, including the current `Request`.
+- **A lease is bound to the fiber that first called `database()`.** A nested helper
+  fiber is a separate context, not a "part" of the request: if your code touches the
+  database for the first time inside a short-lived fiber, the lease is released
+  (rolling back any open transaction) as soon as that fiber ends, and a `Database`
+  object returned from the fiber keeps pointing at a connection already handed back
+  to the pool. Acquire connections in the request fiber, or let the helper fiber
+  acquire and fully release its own connection within its lifetime:
+
+  ```php
+  use KLobanov\CycleOrm\Cycle;
+
+  // WRONG: the lease lives and dies with the helper fiber
+  $fiber = new Fiber(static function (): void {
+      Cycle::database()->getDriver()->beginTransaction(); // rolled back on fiber end
+  });
+
+  // RIGHT: touch the database in the request fiber
+  $db = Cycle::database();
+  $db->transaction(static function ($db): void {
+      // ...
+  });
+  ```
 - A **"forgotten commit"** does not corrupt anything (the plugin rolls the transaction
   back at release and logs a warning), but it silently discards your writes. The real
   fix is to not manage transactions by hand: use `$db->transaction(fn ($db) => …)`,
