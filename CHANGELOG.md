@@ -72,6 +72,19 @@ First stable release.
 - `cycle:sync` compiles a fresh schema registry on every run, so repeated
   invocations in a long-running process no longer diff against a stale,
   previously introspected table state.
+- Database transactions are no longer torn down in the middle of
+  `EntityManager::run()` by a connection lease released from a temporary
+  fiber. Cycle's ORM `Factory` resolves mappers/sources through a Spiral
+  container, and every `Container::make()` inside a request fiber used to run
+  in a temporary nested fiber (`ContainerScope::runScope`). The connection
+  lease acquired while a mapper resolved its source was registered in that
+  dying fiber's context, so the moment the fiber was reclaimed the lease
+  release rolled back the running transaction and (with the pooled source)
+  returned the connection to the pool while the ORM kept writing through it.
+  The first request of every worker failed with foreign-key violations
+  (`SQLSTATE[23503]`) on cascade persists, or silently lost writes. The new
+  `FiberSafeContainerFactory` keeps every container resolution in the
+  caller's fiber, so leases always live in the request context.
 
 ### Added
 
@@ -79,5 +92,22 @@ First stable release.
   migration generation end to end, relation FK/index declaration, entity
   `#[Index]` rendering, legacy-column removal via `cycle:sync`, STI/JTI table
   layout and standalone `#[ForeignKey]` rendering.
+- Regression tests for the fiber-safety fix: unit tests for
+  `FiberSafeContainerFactory` (no temporary fibers, scope restore,
+  reentrancy), integration tests running cascade persists inside fibers with
+  the pooled source (transaction atomicity, lease locality, GC survival), and
+  a server-database variant in `DsnConnectionTest` that rides the existing
+  MySQL/MariaDB/PostgreSQL CI jobs.
+- Coroutine-runtime test coverage: `SwooleCoroutineTest` / `SwowCoroutineTest`
+  exercise the plugin stack under the Swoole/Swow context drivers (skipped
+  unless the extension is loaded). New opt-in docker services `php-swoole` /
+  `php-swow` and `make test-swoole` / `make test-swow` targets run the whole
+  suite with the extension enabled.
+- Opt-in docker services `mysql` / `mariadb` / `postgres` (compose profile
+  `dbs`) and `make test-mysql` / `make test-mariadb` / `make test-postgres`
+  targets for running the server-database tests locally; the dev image now
+  ships `pdo_mysql` and `pdo_pgsql`.
 
-[1.0.1]: https://github.com/lobanovkirill/webman-cycle-orm/releases/tag/1.0.1
+
+
+[1.0.1]: https://github.com/lobanovkirill/webman-cycle-orm/compare/1.0.1...HEAD

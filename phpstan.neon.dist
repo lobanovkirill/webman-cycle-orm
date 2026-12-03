@@ -6,4 +6,6 @@ parameters:
     excludePaths:
         analyseAndScan:
             - vendor
+    stubFiles:
+        - tests/Fixture/coroutine-stubs.php
     treatPhpDocTypesAsCertain: false

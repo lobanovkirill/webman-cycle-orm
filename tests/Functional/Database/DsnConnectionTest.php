@@ -7,14 +7,22 @@ namespace KLobanov\CycleOrm\Tests\Functional\Database;
 use Cycle\Database\Config\MySQL\TcpConnectionConfig as MySQLTcpConnectionConfig;
 use Cycle\Database\Config\Postgres\TcpConnectionConfig as PostgresTcpConnectionConfig;
 use Cycle\Database\Table;
+use Cycle\Schema\Generator\SyncTables;
+use Fiber;
 use KLobanov\CycleOrm\Config\DatabaseConfig;
 use KLobanov\CycleOrm\Config\MySQLDriverConfig;
 use KLobanov\CycleOrm\Config\PostgresDriverConfig;
 use KLobanov\CycleOrm\Database\DatabaseManager;
 use KLobanov\CycleOrm\Database\PerContextConnectionSource;
+use KLobanov\CycleOrm\KernelBuilder;
+use KLobanov\CycleOrm\Schema\RegistryResolver;
 use KLobanov\CycleOrm\Support\ArrayContextStore;
+use KLobanov\CycleOrm\Support\WebmanContextStore;
+use KLobanov\CycleOrm\Tests\Fixture\EntityRelation\Author;
+use KLobanov\CycleOrm\Tests\Fixture\Sqlite;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use support\Context;
 
 /**
  * Smoke test against a real server database (MySQL / MariaDB / PostgreSQL).
@@ -112,7 +120,79 @@ final class DsnConnectionTest extends TestCase
         $freshDatabase->getDriver()->execute('DROP TABLE cycle_tx_smoke');
     }
 
+    /**
+     * The fiber-safety regression, exercised against a real server database:
+     * a cascade persist whose child mapper is created in the middle of
+     * `EntityManager::run()` must commit atomically when the ORM runs inside
+     * a fiber with the pooled connection source (the production setup).
+     *
+     * Before the FiberSafeContainerFactory fix, the child mapper resolution
+     * ran in a temporary Spiral container fiber; the connection lease acquired
+     * there was released the moment that fiber died — mid-transaction — and
+     * the child INSERT failed with a foreign-key violation.
+     */
+    public function testCascadePersistInsideAFiberCommitsAtomicallyOnAServerDatabase(): void
+    {
+        $kernel = new KernelBuilder(new WebmanContextStore())->build(Sqlite::settings(
+            // Required by the helper signature; the `database` section below
+            // replaces it with the server driver.
+            Sqlite::memoryDriver(),
+            [
+                'connection_source' => 'pooled',
+                'database' => [
+                    'default' => 'default',
+                    'databases' => ['default' => ['connection' => 'server']],
+                    'connections' => ['server' => $this->driverConfig()],
+                ],
+                'orm' => [
+                    'mode' => 'annotated',
+                    'entities' => [\dirname(__DIR__, 2) . '/Fixture/EntityRelation'],
+                ],
+            ]
+        ));
+
+        $registry = new RegistryResolver()->fresh($kernel->schemaFactory());
+        self::assertNotNull($registry);
+        new SyncTables()->run($registry);
+
+        // Drop leftovers from previous runs so the counts below are exact.
+        $database = $kernel->databaseManager()->database();
+        $database->getDriver()->execute('DELETE FROM books');
+        $database->getDriver()->execute('DELETE FROM authors');
+        Context::destroy();
+
+        $fiber = new Fiber(static function () use ($kernel): void {
+            $author = new Author();
+            $author->name = 'kirill';
+            $author->addBook('webman-cycle-orm');
+
+            $kernel->ormFactory()->entityManager()->persist($author)->run();
+        });
+        $fiber->start();
+
+        Context::destroy();
+
+        $fresh = $kernel->databaseManager()->database();
+        self::assertSame('1', (string)$fresh->query('SELECT COUNT(*) FROM authors')->fetchColumn());
+        self::assertSame('1', (string)$fresh->query('SELECT COUNT(*) FROM books')->fetchColumn());
+
+        $fresh->getDriver()->execute('DROP TABLE books');
+        $fresh->getDriver()->execute('DROP TABLE authors');
+        Context::destroy();
+    }
+
     private function config(): DatabaseConfig
+    {
+        $driver = (string)getenv('CYCLE_TEST_DRIVER');
+
+        return new DatabaseConfig([
+            'default' => 'default',
+            'databases' => ['default' => ['connection' => $driver]],
+            'connections' => [$driver => $this->driverConfig()],
+        ]);
+    }
+
+    private function driverConfig(): MySQLDriverConfig|PostgresDriverConfig
     {
         $driver = (string)getenv('CYCLE_TEST_DRIVER');
         $host = (string)getenv('CYCLE_TEST_HOST');
@@ -128,7 +208,7 @@ final class DsnConnectionTest extends TestCase
         \assert($host !== '' && $database !== '' && $user !== '' && $password !== '');
         \assert($port > 0);
 
-        $driverConfig = match ($driver) {
+        return match ($driver) {
             'mysql' => new MySQLDriverConfig(
                 connection: new MySQLTcpConnectionConfig(
                     database: $database,
@@ -149,11 +229,5 @@ final class DsnConnectionTest extends TestCase
                 ),
             ),
         };
-
-        return new DatabaseConfig([
-            'default' => 'default',
-            'databases' => ['default' => ['connection' => $driver]],
-            'connections' => [$driver => $driverConfig],
-        ]);
     }
 }

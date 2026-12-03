@@ -18,6 +18,7 @@ use KLobanov\CycleOrm\Contract\ContextStoreInterface;
 use KLobanov\CycleOrm\Contract\OrmFactoryInterface;
 use KLobanov\CycleOrm\Contract\SchemaFactoryInterface;
 use Psr\Container\ContainerInterface;
+use Spiral\Core\Container;
 
 /**
  * - The schema and the ORM graph are built **lazily** on first use, so worker
@@ -85,7 +86,11 @@ final class OrmFactory implements OrmFactoryInterface
     {
         $schema = $this->schemaFactory->build();
 
-        $factory = new Factory($this->dbal);
+        // Cycle resolves mappers/sources through a Spiral container; the
+        // adapter keeps those resolutions in the caller's fiber so that
+        // connection leases are never bound to short-lived internal fibers
+        // (see the FiberSafeContainerFactory docblock for the full story).
+        $factory = new Factory($this->dbal, factory: new FiberSafeContainerFactory(new Container()));
 
         if ($this->defaultSchemaClasses !== null && $this->defaultSchemaClasses !== []) {
             $factory = $factory->withDefaultSchemaClasses($this->defaultSchemaClasses);

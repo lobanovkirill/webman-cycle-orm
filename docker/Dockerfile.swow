@@ -1,0 +1,25 @@
+# Development image with ext-swow for running the test suite under the
+# Swow coroutine runtime (`make test-swow`). Not part of the shipped plugin.
+#
+# Swow is not published on PECL, so the extension is built from the GitHub
+# sources (the `ext/` directory of the monorepo).
+FROM php:8.4-cli
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libsqlite3-dev libzip-dev libpq-dev unzip git \
+    && docker-php-ext-install pdo_sqlite pdo_mysql pdo_pgsql zip \
+    && git clone --depth 1 https://github.com/swow/swow.git /tmp/swow \
+    && cd /tmp/swow/ext \
+    && phpize \
+    && ./configure \
+    && make -j"$(nproc)" \
+    && make install \
+    && docker-php-ext-enable swow \
+    && rm -rf /tmp/swow /var/lib/apt/lists/*
+
+COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+
+ENV COMPOSER_ALLOW_SUPERUSER=1 \
+    COMPOSER_HOME=/tmp/composer
+
+WORKDIR /app

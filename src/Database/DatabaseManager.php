@@ -10,6 +10,7 @@ use KLobanov\CycleOrm\Config\DatabaseConfig;
 use KLobanov\CycleOrm\Contract\ConnectionLease;
 use KLobanov\CycleOrm\Contract\ConnectionSourceInterface;
 use KLobanov\CycleOrm\Contract\ContextStoreInterface;
+use KLobanov\CycleOrm\Orm\FiberSafeContainerFactory;
 
 /**
  * Coroutine-safe implementation of Cycle's {@see DatabaseProviderInterface}.
@@ -23,6 +24,12 @@ use KLobanov\CycleOrm\Contract\ContextStoreInterface;
  * The manager itself never holds connection state, so it is safe to keep it
  * in a service property — connections must still be acquired at call time,
  * never cached by user code.
+ *
+ * A lease is bound to the *current fiber's* context and is released when that
+ * context ends. Never acquire connections inside short-lived helper fibers:
+ * the lease would be released (rolling back any open transaction) as soon as
+ * such a fiber is reclaimed. Cycle ORM's internal container resolutions are
+ * kept in the caller's fiber by {@see FiberSafeContainerFactory}.
  */
 final class DatabaseManager implements DatabaseProviderInterface
 {

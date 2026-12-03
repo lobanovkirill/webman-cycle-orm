@@ -40,13 +40,19 @@ Namespace: `KLobanov\CycleOrm\` → `src/` (PSR-4). Tests namespace:
   a local `phpunit.xml` is gitignored.
 - `Makefile` — docker-compose shortcuts: `make install`, `make test`
   (all suites), `make test-unit` / `make test-functional` / `make test-integration`,
-  `make stan`, `make lint` (phplint + php-cs-fixer dry-run), `make fix-style`,
+  `make test-mysql` / `make test-mariadb` / `make test-postgres` (server-database
+  tests against opt-in compose services), `make test-swoole` / `make test-swow`
+  (full suite in images with the coroutine extensions), `make stan`,
+  `make lint` (phplint + php-cs-fixer dry-run), `make fix-style`,
   `make sh`, `make build`.
 - `.php-cs-fixer.php` / `.phplint.yml` — code style (PER-CS + PhpCsFixer rules)
   and linter configs; caches go to `var/` (gitignored).
-- `Dockerfile` / `docker-compose.yml` — PHP 8.4-cli image (pdo_sqlite, zip,
-  composer); all tooling runs in the `php` compose service, nothing is
-  installed on the host.
+- `Dockerfile` / `docker-compose.yml` — PHP 8.4-cli image (pdo_sqlite, pdo_mysql,
+  pdo_pgsql, zip, composer); `docker/Dockerfile.swoole` and `docker/Dockerfile.swow`
+  add the coroutine runtimes (opt-in `coroutines` compose profile), and the
+  `mysql` / `mariadb` / `postgres` services (opt-in `dbs` profile) back the
+  local server-database test targets. All tooling runs in containers, nothing
+  is installed on the host.
 - `phpstan.neon.dist` — PHPStan config: level 8, paths `src` + `tests`,
   `treatPhpDocTypesAsCertain: false`. A local `phpstan.neon` overrides it.
 
@@ -101,7 +107,13 @@ Composer dependencies are not committed (no composer.lock, per `.gitignore`).
 - `Orm/OrmFactory.php` — lazily builds schema + ORM graph; each request/coroutine gets
   an ORM clone with a fresh `Heap` (no identity-map leaks between requests);
   `cycle/entity-behavior` listeners run through an `EventDrivenCommandGenerator` when
-  a container is available and `orm.behaviors` is enabled.
+  a container is available and `orm.behaviors` is enabled. The Cycle `Factory`
+  receives a `FiberSafeContainerFactory`: Cycle resolves mappers/sources through
+  a Spiral container whose `Container::make()` would otherwise wrap every call
+  into a temporary nested fiber, binding the connection lease acquired during
+  mapper resolution to a dying fiber's context (its release then rolls back
+  the running transaction mid-`EntityManager::run()`). The adapter pins the
+  `ContainerScope` so resolutions stay in the caller's fiber.
 - `Schema/` — `AnnotatedSchemaFactory` (Tokenizer-based attribute scanning; the
   compiler generator order follows the official Cycle ORM docs — annotated
   prerequisites: `Embeddings` → `Entities` → `TableInheritance` → `MergeColumns`
@@ -187,9 +199,15 @@ The codebase deliberately follows SOLID and is heavily documented as such:
     `tests/Fixture/webman-app` (config + container + plugin app.php) loaded through
     `Webman\Config`, `Bootstrap::start()`, `support\Container`, `support\Context`
     and the `Cycle` facade. `tests/Integration/WebmanApp.php` boots/resets it.
+    `OrmFiberLeaseTest` covers the fiber-safety regression (cascade persists in
+    fibers with the pooled source); `SwooleCoroutineTest` / `SwowCoroutineTest`
+    run the stack under the Swoole/Swow context drivers and are skipped unless
+    the extension is loaded (see `make test-swoole` / `make test-swow`).
 - Shared fixtures live in `tests/Fixture`: annotated entities (`Entity/User.php`,
-  `Entity/Post.php`), `Sqlite.php` (driver/settings/dir helpers),
-  `MigrationFile.php` (writes `cycle/migrations`-style fixture migrations).
+  `Entity/Post.php`, the cascade-persisted has-many pair in `EntityRelation/`),
+  `Sqlite.php` (driver/settings/dir helpers), `MigrationFile.php` (writes
+  `cycle/migrations`-style fixture migrations), `coroutine-stubs.php` (PHPStan
+  stubs for the optional Swoole/Swow symbols).
 - phpunit runs with `failOnRisky` and `failOnWarning` — tests must not emit
   warnings or be risky. PHPUnit 13 additionally notices mocks configured without
   expectations; use `#[AllowMockObjectsWithoutExpectations]` where a mock is

@@ -1,0 +1,17 @@
+# Development image with ext-swoole for running the test suite under the
+# Swoole coroutine runtime (`make test-swoole`). Not part of the shipped plugin.
+FROM php:8.4-cli
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libsqlite3-dev libzip-dev libpq-dev libbrotli-dev unzip \
+    && docker-php-ext-install pdo_sqlite pdo_mysql pdo_pgsql zip \
+    && pecl install swoole \
+    && docker-php-ext-enable swoole \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+
+ENV COMPOSER_ALLOW_SUPERUSER=1 \
+    COMPOSER_HOME=/tmp/composer
+
+WORKDIR /app

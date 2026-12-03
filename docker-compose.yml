@@ -9,5 +9,69 @@ services:
       PHP_IDE_CONFIG: serverName=webman-cycle-orm
     tty: true
 
+  # Images with coroutine runtimes for `make test-swoole` / `make test-swow`
+  # (opt-in via the `coroutines` profile).
+  php-swoole:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.swoole
+    profiles: ['coroutines']
+    working_dir: /app
+    volumes:
+      - .:/app
+      - composer-cache:/tmp/composer
+    tty: true
+
+  php-swow:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.swow
+    profiles: ['coroutines']
+    working_dir: /app
+    volumes:
+      - .:/app
+      - composer-cache:/tmp/composer
+    tty: true
+
+  # Real server databases for the DsnConnectionTest suite (`make test-mysql`,
+  # `make test-mariadb`, `make test-postgres`). Opt-in via the `dbs` profile,
+  # so the default developer workflow is unaffected.
+  mysql:
+    image: mysql:8.4
+    profiles: ['dbs']
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: cycle
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1', '-uroot', '-proot', '--silent']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mariadb:
+    image: mariadb:11
+    profiles: ['dbs']
+    environment:
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_DATABASE: cycle
+    healthcheck:
+      test: ['CMD', 'mariadb-admin', 'ping', '-h', '127.0.0.1', '-uroot', '-proot', '--silent']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  postgres:
+    image: postgres:17
+    profiles: ['dbs']
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: cycle
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
 volumes:
   composer-cache:
