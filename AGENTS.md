@@ -202,8 +202,13 @@ The codebase deliberately follows SOLID and is heavily documented as such:
     feature matrix from the official docs: embeddables, `#[OptimisticLock]`,
     `#[CreatedAt]`/`#[UpdatedAt]` behaviors (through a minimal PSR-11
     `Fixture/BehaviorContainer`), custom repositories, typecast round-trips
-    (scalars, `DateTimeImmutable`, backed enum) and the ORM select
-    (filter/order/pagination, `load()`, delete via EntityManager).
+    (scalars, `DateTimeImmutable`, backed enum), the ORM select
+    (filter/order/pagination, `load()`, delete via EntityManager) and lazy vs
+    eager relation loading (`LazyEagerLoadingTest`, observed through the
+    `Fixture/QueryCounterLogger` driver query log) and the `load:` strategy
+    option of the relation attributes (`EagerLoadStrategyTest`: `load: 'eager'`
+    auto-loads hasMany/manyToMany on every select, default `lazy` stays
+    promise-based).
     `tests/Functional/Mapper/` is the mapper matrix from the official docs:
     `StdMapper` and `ClasslessMapper` over the plain-array schema mode
     (`ArraySchemaTestCase`, incl. runtime schema override via `$orm->with()`),
@@ -242,7 +247,9 @@ The codebase deliberately follows SOLID and is heavily documented as such:
   `EntityBehavior/`, `EntityRepository/`, `EntityTypecast/` with the
   `BehaviorContainer` PSR-11 stub), the mapper sets `EntityMapper/`
   (array-backed entity + custom `DatabaseMapper`), `EntityPromise/`
-  (promise/reference union-typed belongs-to) and `Reference/`
+  (promise/reference union-typed belongs-to), `EntityEagerLoad/` (relations
+  with the `load: 'eager'` attribute option, incl. a many-to-many pivot) and
+  `Reference/`
   (`UserIdReference` custom `ReferenceInterface`),
   `Sqlite.php` (driver/settings/dir helpers), `ServerDatabase.php` (env-driven
   `CYCLE_TEST_*` access to MySQL/MariaDB/PostgreSQL, shared by
