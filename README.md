@@ -551,23 +551,35 @@ described above is a safety net for **manual** `$db->begin()` without a matching
 
   Never call `destroyContext()` in the middle of an HTTP request — it wipes the whole
   webman context, including the current `Request`.
-- **A lease is bound to the fiber that first called `database()`.** A nested helper
-  fiber is a separate context, not a "part" of the request: if your code touches the
-  database for the first time inside a short-lived fiber, the lease is released
-  (rolling back any open transaction) as soon as that fiber ends, and a `Database`
-  object returned from the fiber keeps pointing at a connection already handed back
-  to the pool. Acquire connections in the request fiber, or let the helper fiber
-  acquire and fully release its own connection within its lifetime:
+- **A lease is bound to the fiber (or coroutine) that first called `database()`.**
+  The binding works the same under every supported runtime — only the "unit of
+  isolation" changes:
+
+  | Runtime | Context storage | Bound to | Destroyed when |
+  |---|---|---|---|
+  | Workerman **Fiber** (default) | `WeakMap<Fiber, ArrayObject>` | the current `Fiber` object | the finished fiber is garbage-collected, or on `Context::destroy()` |
+  | **Swoole** | Swoole's per-coroutine context | the current coroutine | the coroutine ends — deterministically, Swoole destroys it immediately |
+  | **Swow** | `WeakMap<Coroutine, ArrayObject>` | the current `Swow\Coroutine` | the finished coroutine is garbage-collected, or on `Context::destroy()` |
+
+  A nested helper fiber/coroutine is a separate context, not a "part" of the
+  request: if your code touches the database for the first time inside a
+  short-lived fiber or a `go()` / `Coroutine::create()` coroutine, the lease is
+  released (rolling back any open transaction) as soon as it ends — under Swoole
+  immediately at coroutine end, under Fiber/Swow once the dead object is
+  collected. A `Database` object returned from the helper keeps pointing at a
+  connection already handed back to the pool. Acquire connections in the request
+  fiber/coroutine, or let the helper acquire and fully release its own connection
+  within its lifetime:
 
   ```php
   use KLobanov\CycleOrm\Cycle;
 
-  // WRONG: the lease lives and dies with the helper fiber
+  // WRONG: the lease lives and dies with the helper fiber/coroutine
   $fiber = new Fiber(static function (): void {
       Cycle::database()->getDriver()->beginTransaction(); // rolled back on fiber end
   });
 
-  // RIGHT: touch the database in the request fiber
+  // RIGHT: touch the database in the request fiber/coroutine
   $db = Cycle::database();
   $db->transaction(static function ($db): void {
       // ...
