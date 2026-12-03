@@ -256,7 +256,11 @@ GitHub Actions workflow: `.github/workflows/main.yml` (triggers: pushes to
 
 - `lint` — phplint + `php-cs-fixer fix --dry-run --diff` (PHP 8.4; the fixer
   config is `.php-cs-fixer.php`, phplint config is `.phplint.yml`; caches live
-  in `var/`, which is gitignored).
+  in `var/`, which is gitignored). `overtrue/phplint` is pinned to exactly
+  `9.8.3` in composer.json: 9.8.4 has a cache-manager regression (crashes with
+  "At least one adapter must be specified" under `--no-cache` and picks APCu
+  regardless of the configured adapter) — unpin only after verifying a fixed
+  upstream release.
 - `phpstan` — level 8 (`phpstan.neon.dist`).
 - `sqlite` — the full test suite (Unit + Functional + Integration) on
   PHP 8.4 / 8.5 / 8.6 with SQLite.
